@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14161c" />
+      <stop offset="100%" stop-color="#070709" />
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbf6e4" />
+      <stop offset="45%" stop-color="#d4af37" />
+      <stop offset="100%" stop-color="#94741a" />
+    </linearGradient>
+    <linearGradient id="dropFill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f3e5ab" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#d4af37" stop-opacity="0.08" />
+    </linearGradient>
+  </defs>
+
+  <!-- Obsidian Rounded App Background -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+  <rect x="16" y="16" width="480" height="480" rx="98" fill="none" stroke="url(#goldGrad)" stroke-width="6" stroke-opacity="0.65" />
+
+  <!-- Outer Precision Ring -->
+  <circle cx="256" cy="256" r="185" fill="none" stroke="url(#goldGrad)" stroke-width="3" stroke-dasharray="14 10" stroke-opacity="0.45" />
+
+  <!-- RO Water Droplet Emblem -->
+  <path d="M256 84 C256 84 148 212 148 298 C148 357.65 196.35 406 256 406 C315.65 406 364 357.65 364 298 C364 212 256 84 256 84 Z"
+        fill="url(#dropFill)" stroke="url(#goldGrad)" stroke-width="14" stroke-linejoin="round" />
+
+  <!-- Pure Water Wave Accent Inside Droplet -->
+  <path d="M174 308 Q215 288 256 308 T338 308" fill="none" stroke="url(#goldGrad)" stroke-width="7" stroke-linecap="round" stroke-opacity="0.7" />
+
+  <!-- Monogram Text -->
+  <text x="256" y="282" text-anchor="middle" fill="url(#goldGrad)" font-family="Inter, Arial, sans-serif" font-weight="900" font-size="76" letter-spacing="-2">RO</text>
+  <text x="256" y="352" text-anchor="middle" fill="#f3e5ab" font-family="Inter, Arial, sans-serif" font-weight="700" font-size="24" letter-spacing="4">LEDGER</text>
+</svg>
