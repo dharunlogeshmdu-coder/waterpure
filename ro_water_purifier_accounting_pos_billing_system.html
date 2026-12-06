@@ -1,0 +1,2686 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AquaLedger Gold — RO Service Accounting & POS Billing</title>
+  
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- html2pdf.js (includes jsPDF & html2canvas for direct PDF generation & WhatsApp file sharing) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: {
+              950: '#070709',
+              900: '#0a0a0c',
+              850: '#101114',
+              800: '#131418',
+              750: '#191b20',
+              700: '#202229',
+              600: '#2b2e38',
+            },
+            gold: {
+              100: '#fbf6e4',
+              200: '#f3e5ab',
+              300: '#e8cf74',
+              400: '#d4af37',
+              500: '#b89427',
+              600: '#94741a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Custom Obsidian & Brushed Gold Styling */
+    body {
+      background-color: #0a0a0c;
+      color: #f3f4f6;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    .gold-gradient-text {
+      background: linear-gradient(135deg, #f3e5ab 0%, #d4af37 50%, #b89427 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .gold-gradient-bg {
+      background: linear-gradient(135deg, #f3e5ab 0%, #d4af37 55%, #b89427 100%);
+      color: #0a0a0c;
+    }
+
+    .gold-gradient-bg:hover {
+      background: linear-gradient(135deg, #fbf6e4 0%, #e0bc42 55%, #c59f2c 100%);
+    }
+
+    .luxury-card {
+      background: linear-gradient(180deg, #131418 0%, #0f1014 100%);
+      border: 1px solid rgba(212, 175, 55, 0.18);
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.75);
+    }
+
+    .luxury-card-hover {
+      transition: all 0.2s ease;
+    }
+    .luxury-card-hover:hover {
+      border-color: rgba(212, 175, 55, 0.42);
+      box-shadow: 0 12px 35px -8px rgba(212, 175, 55, 0.12);
+    }
+
+    .luxury-input {
+      background-color: #0a0a0c;
+      border: 1px solid rgba(212, 175, 55, 0.22);
+      color: #f9fafb;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .luxury-input:focus {
+      outline: none;
+      border-color: #d4af37;
+      box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.18);
+    }
+    .luxury-input::placeholder {
+      color: #6b7280;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0a0a0c;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2b2e38;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #d4af37;
+    }
+
+    /* Print Styles - Clean Thermal & A4 Invoice Output */
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #print-area, #print-area * {
+        visibility: visible;
+      }
+      #print-area {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: #ffffff !important;
+        color: #000000 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+      #print-area.thermal-80 {
+        width: 78mm !important;
+        max-width: 78mm !important;
+        font-size: 11px !important;
+      }
+      #print-area.thermal-58 {
+        width: 56mm !important;
+        max-width: 56mm !important;
+        font-size: 10px !important;
+      }
+      #print-area.a4-invoice {
+        width: 100% !important;
+        max-width: 210mm !important;
+        padding: 12mm !important;
+        font-size: 13px !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-gold-400 selection:text-obsidian-950">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-obsidian-900/95 backdrop-blur-md border-b border-gold-400/20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 sm:h-20">
+        <!-- Brand & Dynamic Monogram Logo -->
+        <div class="flex items-center gap-3.5">
+          <div id="brand-monogram" class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl gold-gradient-bg flex items-center justify-center font-extrabold text-lg sm:text-xl tracking-tighter shadow-lg shadow-gold-400/20 border border-gold-100/40 select-none">
+            AP
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 id="header-biz-name" class="text-base sm:text-xl font-bold tracking-tight gold-gradient-text truncate max-w-[190px] sm:max-w-xs">
+                AquaPure RO Care
+              </h1>
+              <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-gold-400/10 text-gold-300 border border-gold-400/30">
+                POS & Ledger
+              </span>
+            </div>
+            <p id="header-biz-tagline" class="text-xs text-gray-400 truncate max-w-[200px] sm:max-w-sm">
+              RO Sales, Spares & Technician Service • Madurai
+            </p>
+          </div>
+        </div>
+
+        <!-- Right Quick Info & Mobile Menu Trigger -->
+        <div class="flex items-center gap-2 sm:gap-4">
+          <div class="hidden lg:flex flex-col items-end text-right mr-2">
+            <span class="text-xs text-gray-400">Today's Date</span>
+            <span id="header-today-date" class="text-sm font-mono font-semibold text-gold-200">06/12/2026</span>
+          </div>
+          <button onclick="switchTab('work-entry')" class="gold-gradient-bg px-3.5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-md shadow-gold-400/15 transition transform active:scale-95">
+            <i class="fa-solid fa-plus"></i>
+            <span>New Work / Bill</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center gap-1 sm:gap-2 overflow-x-auto pb-2.5 pt-1 no-scrollbar" aria-label="Primary Navigation">
+        <button data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-tab active flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition">
+          <i class="fa-solid fa-chart-line"></i>
+          <span>Dashboard & Ledger</span>
+        </button>
+        <button data-tab="work-entry" onclick="switchTab('work-entry')" class="nav-tab flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition">
+          <i class="fa-solid fa-wrench"></i>
+          <span>Daily Work & Billing</span>
+        </button>
+        <button data-tab="catalog" onclick="switchTab('catalog')" class="nav-tab flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition">
+          <i class="fa-solid fa-boxes-stacked"></i>
+          <span>Parts & Rate Card</span>
+        </button>
+        <button data-tab="expenses" onclick="switchTab('expenses')" class="nav-tab flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition">
+          <i class="fa-solid fa-wallet"></i>
+          <span>Expenses & Cashbook</span>
+        </button>
+        <button data-tab="settings" onclick="switchTab('settings')" class="nav-tab flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition">
+          <i class="fa-solid fa-sliders"></i>
+          <span>Shop & Technicians</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ===================================================================
+         TAB 1: ACCOUNTING DASHBOARD & WORK LEDGER
+         =================================================================== -->
+    <section id="tab-dashboard" class="tab-panel space-y-6">
+      
+      <!-- KPI Summary Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <!-- Today's Collection -->
+        <div class="luxury-card luxury-card-hover rounded-2xl p-4 sm:p-5 relative overflow-hidden">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium uppercase tracking-wider text-gray-400">Today's Collection</span>
+            <span class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center border border-emerald-500/20">
+              <i class="fa-solid fa-indian-rupee-sign text-xs"></i>
+            </span>
+          </div>
+          <div id="kpi-today-collection" class="text-2xl font-bold font-mono text-emerald-400">₹0</div>
+          <p id="kpi-today-jobs-sub" class="text-xs text-gray-400 mt-1">0 jobs completed today</p>
+        </div>
+
+        <!-- Today's Work Entries -->
+        <div class="luxury-card luxury-card-hover rounded-2xl p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium uppercase tracking-wider text-gray-400">Today's Work Logs</span>
+            <span class="w-8 h-8 rounded-lg bg-gold-400/10 text-gold-400 flex items-center justify-center border border-gold-400/20">
+              <i class="fa-solid fa-screwdriver-wrench text-xs"></i>
+            </span>
+          </div>
+          <div id="kpi-today-entries" class="text-2xl font-bold font-mono text-gold-200">0</div>
+          <p id="kpi-today-billed" class="text-xs text-gray-400 mt-1">Billed Value: ₹0</p>
+        </div>
+
+        <!-- Pending Customer Dues -->
+        <div class="luxury-card luxury-card-hover rounded-2xl p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium uppercase tracking-wider text-gray-400">Pending Dues (Credit)</span>
+            <span class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center border border-amber-500/20">
+              <i class="fa-solid fa-clock-rotate-left text-xs"></i>
+            </span>
+          </div>
+          <div id="kpi-pending-dues" class="text-2xl font-bold font-mono text-amber-400">₹0</div>
+          <p id="kpi-pending-count" class="text-xs text-gray-400 mt-1">0 unpaid / partial bills</p>
+        </div>
+
+        <!-- Monthly Revenue -->
+        <div class="luxury-card luxury-card-hover rounded-2xl p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium uppercase tracking-wider text-gray-400">This Month Revenue</span>
+            <span class="w-8 h-8 rounded-lg bg-sky-500/10 text-sky-400 flex items-center justify-center border border-sky-500/20">
+              <i class="fa-solid fa-calendar-check text-xs"></i>
+            </span>
+          </div>
+          <div id="kpi-month-revenue" class="text-2xl font-bold font-mono text-white">₹0</div>
+          <p id="kpi-month-collected" class="text-xs text-gray-400 mt-1">Collected: ₹0</p>
+        </div>
+
+        <!-- Net Cash / Profit -->
+        <div class="luxury-card luxury-card-hover rounded-2xl p-4 sm:p-5 border-gold-400/35">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium uppercase tracking-wider text-gold-300">Net Cash in Hand</span>
+            <span class="w-8 h-8 rounded-lg bg-gold-400/15 text-gold-300 flex items-center justify-center border border-gold-400/30">
+              <i class="fa-solid fa-coins text-xs"></i>
+            </span>
+          </div>
+          <div id="kpi-net-cash" class="text-2xl font-bold font-mono gold-gradient-text">₹0</div>
+          <p id="kpi-total-expenses" class="text-xs text-gray-400 mt-1">Total Expenses: ₹0</p>
+        </div>
+      </div>
+
+      <!-- Technician Performance Summary Strip -->
+      <div class="luxury-card rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-user-gear text-gold-400"></i>
+              <span>Technician-Wise Work & Collection Summary</span>
+            </h2>
+            <p class="text-xs text-gray-400">Track individual technician job count, total billed amount, and cash/UPI collected</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="exportRecordsCSV()" class="px-3 py-1.5 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-xs font-medium text-gold-200 border border-gold-400/25 flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-file-csv"></i>
+              <span>Export CSV</span>
+            </button>
+          </div>
+        </div>
+        <div id="tech-summary-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Ledger Filters & Search Bar -->
+      <div class="luxury-card rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-book-open text-gold-400"></i>
+            <span>Daily Work & Billing Ledger</span>
+          </h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative flex-1 sm:flex-initial min-w-[200px]">
+              <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs"></i>
+              <input id="filter-search" type="text" oninput="renderLedger()" placeholder="Customer, Phone, Bill #, Area..." class="luxury-input w-full pl-8 pr-3 py-2 rounded-xl text-xs sm:text-sm" />
+            </div>
+            <select id="filter-tech" onchange="renderLedger()" class="luxury-input px-3 py-2 rounded-xl text-xs sm:text-sm">
+              <option value="ALL">All Technicians</option>
+            </select>
+            <select id="filter-status" onchange="renderLedger()" class="luxury-input px-3 py-2 rounded-xl text-xs sm:text-sm">
+              <option value="ALL">All Status</option>
+              <option value="Paid">Paid</option>
+              <option value="Partial">Partial</option>
+              <option value="Pending">Pending / Credit</option>
+            </select>
+            <input id="filter-date-from" type="date" onchange="renderLedger()" title="From Date" class="luxury-input px-2.5 py-2 rounded-xl text-xs" />
+            <input id="filter-date-to" type="date" onchange="renderLedger()" title="To Date" class="luxury-input px-2.5 py-2 rounded-xl text-xs" />
+            <button onclick="clearLedgerFilters()" class="px-3 py-2 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-xs text-gray-300 border border-gray-700 transition" title="Clear Filters">
+              <i class="fa-solid fa-rotate-left"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Responsive Work & Bills Table -->
+        <div class="overflow-x-auto rounded-xl border border-gold-400/15">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-obsidian-950/90 border-b border-gold-400/20 text-[11px] uppercase tracking-wider text-gold-300">
+                <th class="py-3 px-3.5">Bill # & Date</th>
+                <th class="py-3 px-3.5">Customer & Location</th>
+                <th class="py-3 px-3.5">RO Unit & Service</th>
+                <th class="py-3 px-3.5">Technician</th>
+                <th class="py-3 px-3.5 text-right">Total (₹)</th>
+                <th class="py-3 px-3.5 text-center">Payment</th>
+                <th class="py-3 px-3.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-table-body" class="divide-y divide-gray-800/80 text-xs sm:text-sm">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+        <div id="ledger-empty-state" class="hidden py-10 text-center text-gray-400">
+          <i class="fa-solid fa-droplet-slash text-3xl text-gold-400/40 mb-2"></i>
+          <p class="text-sm font-medium">No matching work entries or bills found.</p>
+          <p class="text-xs text-gray-500 mt-1">Adjust your filters or add a new technician work log.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 2: DAILY WORK ENTRY & POS BILLING GENERATOR
+         =================================================================== -->
+    <section id="tab-work-entry" class="tab-panel hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left 7 Cols: Job Sheet & Parts Entry Form -->
+        <div class="lg:col-span-7 space-y-5">
+          <div class="luxury-card rounded-2xl p-5 sm:p-6">
+            <div class="flex items-center justify-between border-b border-gold-400/15 pb-4 mb-5">
+              <div>
+                <h2 id="form-mode-title" class="text-lg sm:text-xl font-bold gold-gradient-text">
+                  New Daily Work Entry & POS Bill
+                </h2>
+                <p class="text-xs text-gray-400 mt-0.5">Record RO field service, spare parts consumed, and generate instant receipt</p>
+              </div>
+              <span id="form-bill-badge" class="px-3 py-1 rounded-lg bg-gold-400/10 border border-gold-400/30 font-mono text-xs font-semibold text-gold-300">
+                BILL #RO-1001
+              </span>
+            </div>
+
+            <input type="hidden" id="entry-edit-id" value="" />
+
+            <!-- Customer & Job Meta -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Service Date *</label>
+                <input id="entry-date" type="date" required class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Assigned Technician *</label>
+                <select id="entry-technician" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Customer Name *</label>
+                <input id="entry-customer-name" type="text" placeholder="e.g., Meenakshi Sundaram" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Customer Mobile (+91) *</label>
+                <input id="entry-customer-phone" type="tel" placeholder="e.g., 98421 54321" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Area / Locality (Madurai)</label>
+                <input id="entry-area" type="text" placeholder="e.g., Anna Nagar, KK Nagar, Tallakulam" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Purifier Brand & Model</label>
+                <select id="entry-brand" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm">
+                  <option value="Kent Grand+ RO+UV">Kent Grand+ RO+UV</option>
+                  <option value="Aquaguard Aura RO+UV">Aquaguard Aura RO+UV</option>
+                  <option value="Pureit Copper+ RO">Pureit Copper+ RO</option>
+                  <option value="Livpure Glo Star RO">Livpure Glo Star RO</option>
+                  <option value="AO Smith Z9 Green RO">AO Smith Z9 Green RO</option>
+                  <option value="Custom / Assembled 7-Stage RO">Custom / Assembled 7-Stage RO</option>
+                  <option value="Commercial 25/50 LPH RO Plant">Commercial 25/50 LPH RO Plant</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Primary Service Type</label>
+                <select id="entry-service-type" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm">
+                  <option value="General Service & TDS Check">General Service & TDS Check</option>
+                  <option value="Filter Kit Replacement">Filter Kit Replacement</option>
+                  <option value="RO Membrane Change">RO Membrane Change</option>
+                  <option value="Booster Pump / SMPS Repair">Booster Pump / SMPS Repair</option>
+                  <option value="New RO Installation">New RO Installation</option>
+                  <option value="Annual Maintenance (AMC)">Annual Maintenance (AMC)</option>
+                  <option value="Counter Spare Parts Sale">Counter Spare Parts Sale</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Water TDS Reading (Input → Pure)</label>
+                <input id="entry-tds" type="text" placeholder="e.g., 680 ppm → 48 ppm" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Next Service / Filter Due Date</label>
+                <input id="entry-next-due" type="date" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">GST / Tax Rate</label>
+                <select id="entry-gst-rate" onchange="recalculateBillTotals()" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm">
+                  <option value="0">0% (No GST / Exempt)</option>
+                  <option value="18">18% GST (9% CGST + 9% SGST)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Technician Notes -->
+            <div class="mt-5">
+              <label class="block text-xs font-medium text-gray-300 mb-1.5">Technician Work Remarks / Next Due Note</label>
+              <input id="entry-notes" type="text" placeholder="e.g., Changed sediment & pre-carbon; next filter change due in 6 months" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+            </div>
+
+            <!-- Spare Parts & Consumables Selector -->
+            <div class="mt-6 pt-5 border-t border-gold-400/15">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                <div>
+                  <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-gears text-gold-400"></i>
+                    <span>Spare Parts & Filters Replaced</span>
+                  </h3>
+                  <p class="text-[11px] text-gray-400">Select parts from your rate card or add custom items</p>
+                </div>
+                <button type="button" onclick="addCustomPartRow()" class="px-2.5 py-1.5 rounded-lg bg-obsidian-750 hover:bg-obsidian-700 text-gold-200 border border-gold-400/25 text-xs font-medium self-start sm:self-auto transition">
+                  + Custom Part Row
+                </button>
+              </div>
+
+              <!-- Quick Rate Card Adder -->
+              <div class="flex gap-2 mb-3">
+                <select id="quick-part-select" class="luxury-input flex-1 px-3 py-2.5 rounded-xl text-xs sm:text-sm">
+                  <option value="">-- Select from Rate Card --</option>
+                </select>
+                <button type="button" onclick="addSelectedCatalogPart()" class="px-4 py-2.5 rounded-xl gold-gradient-bg font-bold text-xs sm:text-sm whitespace-nowrap transition">
+                  + Add Part
+                </button>
+              </div>
+
+              <!-- Added Line Items Container -->
+              <div id="entry-parts-list" class="space-y-2"></div>
+              <div id="entry-parts-empty" class="text-center py-4 px-3 rounded-xl bg-obsidian-950/60 border border-dashed border-gray-800 text-xs text-gray-500">
+                No spare parts added yet. Select a filter/part above or bill service labor only.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 5 Cols: Billing Summary, Payment & Live Receipt Preview -->
+        <div class="lg:col-span-5 space-y-5">
+          <div class="luxury-card rounded-2xl p-5 sm:p-6 border-gold-400/35">
+            <h3 class="text-base font-bold text-white flex items-center gap-2 border-b border-gold-400/15 pb-3.5 mb-4">
+              <i class="fa-solid fa-file-invoice-dollar text-gold-400"></i>
+              <span>Billing & Payment Settlement</span>
+            </h3>
+
+            <div class="space-y-3.5">
+              <!-- Parts Subtotal -->
+              <div class="flex items-center justify-between text-sm">
+                <span class="text-gray-400">Spare Parts Subtotal</span>
+                <span id="calc-parts-subtotal" class="font-mono font-semibold text-white">₹0.00</span>
+              </div>
+
+              <!-- Technician Labor / Service Charge -->
+              <div class="flex items-center justify-between gap-4">
+                <label for="entry-labor-charge" class="text-sm text-gray-300">Service / Labor Charge (₹)</label>
+                <input id="entry-labor-charge" type="number" min="0" step="10" value="250" oninput="recalculateBillTotals()" class="luxury-input w-32 px-3 py-1.5 rounded-xl text-right font-mono text-sm font-semibold" />
+              </div>
+
+              <!-- Discount -->
+              <div class="flex items-center justify-between gap-4">
+                <label for="entry-discount" class="text-sm text-gray-300">Discount (₹)</label>
+                <input id="entry-discount" type="number" min="0" step="10" value="0" oninput="recalculateBillTotals()" class="luxury-input w-32 px-3 py-1.5 rounded-xl text-right font-mono text-sm text-emerald-400" />
+              </div>
+
+              <!-- GST Amount -->
+              <div class="flex items-center justify-between text-sm">
+                <span class="text-gray-400">Tax / GST (<span id="calc-gst-label">0%</span>)</span>
+                <span id="calc-gst-amount" class="font-mono font-semibold text-gray-200">₹0.00</span>
+              </div>
+
+              <!-- Grand Total Box -->
+              <div class="p-4 rounded-xl bg-obsidian-950 border border-gold-400/35 flex items-center justify-between">
+                <div>
+                  <span class="text-xs uppercase tracking-wider text-gold-300 font-semibold">Grand Total Payable</span>
+                  <p class="text-[11px] text-gray-500">Inclusive of parts & service</p>
+                </div>
+                <div id="calc-grand-total" class="text-2xl sm:text-3xl font-extrabold font-mono gold-gradient-text">
+                  ₹250
+                </div>
+              </div>
+
+              <!-- Payment Status & Mode -->
+              <div class="grid grid-cols-2 gap-3 pt-1">
+                <div>
+                  <label class="block text-xs font-medium text-gray-300 mb-1.5">Payment Status</label>
+                  <select id="entry-payment-status" onchange="handlePaymentStatusChange()" class="luxury-input w-full px-3 py-2.5 rounded-xl text-sm">
+                    <option value="Paid">Paid (Full)</option>
+                    <option value="Pending">Pending / Credit</option>
+                    <option value="Partial">Partial Payment</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-gray-300 mb-1.5">Payment Mode</label>
+                  <select id="entry-payment-mode" class="luxury-input w-full px-3 py-2.5 rounded-xl text-sm">
+                    <option value="UPI / GPay">UPI / GPay</option>
+                    <option value="Cash">Cash</option>
+                    <option value="Card">Card</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Paid Amount (shown for Partial or auto-calculated) -->
+              <div id="partial-paid-wrapper" class="hidden flex items-center justify-between gap-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/25">
+                <label for="entry-amount-paid" class="text-xs font-medium text-amber-300">Amount Received Now (₹)</label>
+                <input id="entry-amount-paid" type="number" min="0" value="0" oninput="recalculateBillTotals()" class="luxury-input w-32 px-3 py-1.5 rounded-xl text-right font-mono text-sm text-amber-200" />
+              </div>
+
+              <!-- Action Buttons -->
+              <div class="pt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button type="button" onclick="saveWorkEntry(false)" class="w-full py-3 px-4 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gold-200 border border-gold-400/35 font-semibold text-sm flex items-center justify-center gap-2 transition">
+                  <i class="fa-solid fa-floppy-disk"></i>
+                  <span>Save Work Entry</span>
+                </button>
+                <button type="button" onclick="saveWorkEntry(true)" class="w-full py-3 px-4 rounded-xl gold-gradient-bg font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-gold-400/20 transition transform active:scale-95">
+                  <i class="fa-solid fa-file-invoice"></i>
+                  <span>Save & Open Invoice</span>
+                </button>
+              </div>
+              <button id="cancel-edit-btn" type="button" onclick="resetWorkEntryForm()" class="hidden w-full py-2 text-xs text-gray-400 hover:text-white transition">
+                Cancel Editing & Start Fresh Entry
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 3: PARTS & SERVICE RATE CARD (CATALOG)
+         =================================================================== -->
+    <section id="tab-catalog" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Add / Edit Catalog Item -->
+        <div class="lg:col-span-4">
+          <div class="luxury-card rounded-2xl p-5 sm:p-6">
+            <h2 id="catalog-form-title" class="text-lg font-bold gold-gradient-text mb-1">Add Spare Part / Service</h2>
+            <p class="text-xs text-gray-400 mb-5">Configure standard RO parts & rates for 1-click billing</p>
+            
+            <input type="hidden" id="cat-edit-id" value="" />
+            <div class="space-y-4">
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Item / Part Name *</label>
+                <input id="cat-name" type="text" placeholder="e.g., RO Membrane 80 GPD (CSM)" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-gray-300 mb-1.5">Category</label>
+                  <select id="cat-category" class="luxury-input w-full px-3 py-2.5 rounded-xl text-sm">
+                    <option value="Filter">Filter</option>
+                    <option value="Membrane">Membrane</option>
+                    <option value="Electrical">Electrical / Pump</option>
+                    <option value="Valve / Fitting">Valve / Fitting</option>
+                    <option value="Service / AMC">Service / AMC</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-gray-300 mb-1.5">Customer Rate (₹) *</label>
+                  <input id="cat-price" type="number" min="0" placeholder="1450" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Wholesale Cost Price (₹) <span class="text-gray-500">(Optional)</span></label>
+                <input id="cat-cost" type="number" min="0" placeholder="780" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono" />
+              </div>
+              <div class="flex gap-2 pt-2">
+                <button onclick="saveCatalogItem()" class="flex-1 py-2.5 px-4 rounded-xl gold-gradient-bg font-bold text-sm transition">
+                  Save Rate Card Item
+                </button>
+                <button id="cat-cancel-btn" onclick="resetCatalogForm()" class="hidden px-3 py-2.5 rounded-xl bg-obsidian-750 text-xs text-gray-300 border border-gray-700">
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Catalog List -->
+        <div class="lg:col-span-8">
+          <div class="luxury-card rounded-2xl p-5 sm:p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 class="text-lg font-bold text-white">RO Spare Parts & Service Rate Card</h2>
+                <p class="text-xs text-gray-400">Standard price list used by technicians during field billing</p>
+              </div>
+              <input id="cat-search" type="text" oninput="renderCatalog()" placeholder="Search spare parts..." class="luxury-input px-3.5 py-2 rounded-xl text-xs sm:text-sm w-full sm:w-56" />
+            </div>
+
+            <div class="overflow-x-auto rounded-xl border border-gold-400/15">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-obsidian-950/90 border-b border-gold-400/20 text-[11px] uppercase tracking-wider text-gold-300">
+                    <th class="py-3 px-4">Part / Service Description</th>
+                    <th class="py-3 px-4">Category</th>
+                    <th class="py-3 px-4 text-right">Cost (₹)</th>
+                    <th class="py-3 px-4 text-right">Customer Rate (₹)</th>
+                    <th class="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="catalog-table-body" class="divide-y divide-gray-800/80 text-xs sm:text-sm">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 4: EXPENSES & CASHBOOK
+         =================================================================== -->
+    <section id="tab-expenses" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Record Expense -->
+        <div class="lg:col-span-4">
+          <div class="luxury-card rounded-2xl p-5 sm:p-6">
+            <h2 class="text-lg font-bold gold-gradient-text mb-1">Record Daily Expense</h2>
+            <p class="text-xs text-gray-400 mb-5">Track technician petrol, wholesale spares & shop expenses</p>
+            <div class="space-y-4">
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Expense Date *</label>
+                <input id="exp-date" type="date" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Category *</label>
+                <select id="exp-category" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm">
+                  <option value="Petrol / Travel Allowance">Petrol / Travel Allowance</option>
+                  <option value="Wholesale Spare Parts Purchase">Wholesale Spare Parts Purchase</option>
+                  <option value="Technician Bata / Food">Technician Bata / Food</option>
+                  <option value="Shop Rent & EB Bill">Shop Rent & EB Bill</option>
+                  <option value="Tools & Testing Meter">Tools & Testing Meter</option>
+                  <option value="Misc / Office Expense">Misc / Office Expense</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Description / Paid To *</label>
+                <input id="exp-desc" type="text" placeholder="e.g., Petrol allowance for Karthik" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-gray-300 mb-1.5">Amount (₹) *</label>
+                  <input id="exp-amount" type="number" min="1" placeholder="300" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-gray-300 mb-1.5">Mode</label>
+                  <select id="exp-mode" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm">
+                    <option value="Cash">Cash</option>
+                    <option value="UPI / GPay">UPI / GPay</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                  </select>
+                </div>
+              </div>
+              <button onclick="addExpense()" class="w-full py-3 px-4 rounded-xl gold-gradient-bg font-bold text-sm transition mt-2">
+                + Add Expense Entry
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Expense Ledger -->
+        <div class="lg:col-span-8">
+          <div class="luxury-card rounded-2xl p-5 sm:p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 class="text-lg font-bold text-white">Business Expense Ledger</h2>
+                <p class="text-xs text-gray-400">Deducted automatically from collections to show Net Cash in Hand</p>
+              </div>
+              <div class="px-3.5 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs font-mono text-rose-300">
+                Total Outflow: <span id="expense-total-badge" class="font-bold">₹0</span>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto rounded-xl border border-gold-400/15">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-obsidian-950/90 border-b border-gold-400/20 text-[11px] uppercase tracking-wider text-gold-300">
+                    <th class="py-3 px-4">Date</th>
+                    <th class="py-3 px-4">Category</th>
+                    <th class="py-3 px-4">Description</th>
+                    <th class="py-3 px-4">Mode</th>
+                    <th class="py-3 px-4 text-right">Amount (₹)</th>
+                    <th class="py-3 px-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="expenses-table-body" class="divide-y divide-gray-800/80 text-xs sm:text-sm">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 5: SHOP SETTINGS, TECHNICIANS & DATA BACKUP
+         =================================================================== -->
+    <section id="tab-settings" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Shop / Business Profile -->
+        <div class="lg:col-span-7">
+          <div class="luxury-card rounded-2xl p-5 sm:p-6">
+            <h2 class="text-lg font-bold gold-gradient-text mb-1">Business & Invoice Header Settings</h2>
+            <p class="text-xs text-gray-400 mb-5">Appears on all printed thermal receipts, A4 invoices, and WhatsApp bills</p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Business / Shop Name *</label>
+                <input id="set-biz-name" type="text" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Tagline / Specialty</label>
+                <input id="set-biz-tagline" type="text" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Shop Mobile Number (+91) *</label>
+                <input id="set-biz-phone" type="text" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">UPI ID (for Customer Payments)</label>
+                <input id="set-biz-upi" type="text" placeholder="yourshop@okicici" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">GSTIN / License No. <span class="text-gray-500">(Optional)</span></label>
+                <input id="set-biz-gstin" type="text" placeholder="Leave blank if unregistered" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono uppercase" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Authorized Signatory Title</label>
+                <input id="set-biz-signatory" type="text" placeholder="Authorized Signatory" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Shop Address</label>
+                <input id="set-biz-address" type="text" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Bill Footer Note</label>
+                <input id="set-biz-footer" type="text" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+              </div>
+            </div>
+
+            <div class="mt-5 flex items-center justify-between pt-4 border-t border-gold-400/15">
+              <span class="text-xs text-gray-400">Monogram logo updates automatically from Business Name</span>
+              <button onclick="saveShopSettings()" class="px-5 py-2.5 rounded-xl gold-gradient-bg font-bold text-sm transition">
+                Save Business Settings
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Technicians & Backup -->
+        <div class="lg:col-span-5 space-y-6">
+          <!-- Technician Team -->
+          <div class="luxury-card rounded-2xl p-5 sm:p-6">
+            <h2 class="text-lg font-bold text-white mb-1">Field Technicians</h2>
+            <p class="text-xs text-gray-400 mb-4">Manage technicians assigned to daily RO service jobs</p>
+
+            <div class="flex gap-2 mb-4">
+              <input id="new-tech-name" type="text" placeholder="Technician Name (e.g., Senthil)" class="luxury-input flex-1 px-3.5 py-2 rounded-xl text-sm" />
+              <input id="new-tech-phone" type="tel" placeholder="Mobile" class="luxury-input w-32 px-3 py-2 rounded-xl text-sm font-mono" />
+              <button onclick="addTechnician()" class="px-4 py-2 rounded-xl gold-gradient-bg font-bold text-sm">
+                Add
+              </button>
+            </div>
+
+            <div id="technicians-list" class="space-y-2">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- JSON Backup & Restore -->
+          <div class="luxury-card rounded-2xl p-5 sm:p-6">
+            <h2 class="text-base font-bold text-white mb-1">Accounting Data Backup & Restore</h2>
+            <p class="text-xs text-gray-400 mb-4">Download a full JSON backup of all bills, expenses, and rate cards</p>
+            <div class="flex flex-wrap gap-3">
+              <button onclick="exportBackupJSON()" class="flex-1 py-2.5 px-4 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gold-200 border border-gold-400/30 text-xs font-semibold flex items-center justify-center gap-2 transition">
+                <i class="fa-solid fa-download"></i>
+                <span>Download Backup (.json)</span>
+              </button>
+              <label class="flex-1 py-2.5 px-4 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gray-200 border border-gray-700 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition">
+                <i class="fa-solid fa-upload"></i>
+                <span>Restore Backup</span>
+                <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden" />
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================================================================
+       BILL / RECEIPT PREVIEW & PRINT MODAL
+       =================================================================== -->
+  <div id="bill-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-obsidian-800 border border-gold-400/35 rounded-2xl max-w-4xl w-full shadow-2xl overflow-hidden my-auto">
+      
+      <!-- Modal Top Controls (No Print) -->
+      <div class="no-print px-4 sm:px-6 py-3.5 bg-obsidian-900 border-b border-gold-400/20 flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5">
+          <span class="text-sm font-bold text-gold-300 flex items-center gap-1.5">
+            <i class="fa-solid fa-file-invoice"></i>
+            <span>Invoice Preview</span>
+          </span>
+          <div class="inline-flex rounded-lg bg-obsidian-950 p-0.5 border border-gray-800">
+            <button type="button" onclick="setPrintFormat('a4-invoice')" id="fmt-a4-invoice" class="fmt-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-gold-400 text-obsidian-950 transition">A4 Corporate</button>
+            <button type="button" onclick="setPrintFormat('thermal-80')" id="fmt-thermal-80" class="fmt-btn px-2.5 py-1 rounded-md text-[11px] font-semibold text-gray-400 hover:text-white transition">80mm Thermal</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btn-download-pdf" onclick="downloadInvoicePDF()" class="px-3 py-1.5 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gold-200 border border-gold-400/40 text-xs font-semibold flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-file-arrow-down text-gold-400"></i>
+            <span>Download PDF</span>
+          </button>
+          <button type="button" id="btn-share-whatsapp" onclick="shareInvoicePDFWhatsApp()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-emerald-900/40 transition">
+            <i class="fa-brands fa-whatsapp text-sm"></i>
+            <span>Share PDF on WhatsApp</span>
+          </button>
+          <button type="button" onclick="window.print()" class="px-3.5 py-1.5 rounded-xl gold-gradient-bg text-xs font-bold flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-print"></i>
+            <span>Print</span>
+          </button>
+          <button type="button" onclick="closeBillModal()" class="w-8 h-8 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gray-400 hover:text-white flex items-center justify-center transition" title="Close Preview">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Printable Receipt Canvas -->
+      <div class="p-4 sm:p-6 bg-obsidian-950/80 max-h-[80vh] overflow-y-auto flex justify-center">
+        <div id="print-area" class="a4-invoice bg-white text-gray-900 rounded-xl shadow-2xl w-full font-sans transition-all">
+          <!-- Populated dynamically by openBillModal(entryId) -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       APPLICATION JAVASCRIPT (State, Calculations, Persistence, Print)
+       =================================================================== -->
+  <script>
+    const STORAGE_KEY = 'aqualedger_ro_pos_v1';
+
+    // Default initial state tailored for Madurai, Tamil Nadu
+    function getDefaultState() {
+      const todayISO = getTodayISO();
+      const yesterdayISO = getOffsetDateISO(-1);
+      const twoDaysAgoISO = getOffsetDateISO(-2);
+      const sixMonthsISO = getOffsetDateISO(180);
+
+      return {
+        settings: {
+          bizName: 'AquaPure RO Care & Services',
+          tagline: 'RO Sales, Spares & Water Engineering • Madurai',
+          phone: '+91 63856 00986',
+          upiId: 'aquapurerocare@okicici',
+          gstin: '',
+          signatory: 'Authorized Signatory',
+          address: '42, 80 Feet Road, Anna Nagar, Madurai - 625020',
+          footerNote: 'Thank you for trusting us with your family’s pure drinking water! 6 Months Warranty on RO Membrane.'
+        },
+        technicians: [
+          { id: 't1', name: 'Karthik M', phone: '98421 44110' },
+          { id: 't2', name: 'Senthil Kumar', phone: '97894 65230' },
+          { id: 't3', name: 'Vignesh R', phone: '90432 88192' }
+        ],
+        catalog: [
+          { id: 'c1', name: 'Spun Sediment Filter 10"', category: 'Filter', cost: 90, price: 250 },
+          { id: 'c2', name: 'Inline Pre-Carbon Filter', category: 'Filter', cost: 160, price: 380 },
+          { id: 'c3', name: 'Inline Post-Carbon Filter', category: 'Filter', cost: 170, price: 400 },
+          { id: 'c4', name: 'RO Membrane 80 GPD (High TDS)', category: 'Membrane', cost: 720, price: 1450 },
+          { id: 'c5', name: 'Complete 4-Filter Service Kit', category: 'Filter', cost: 520, price: 1150 },
+          { id: 'c6', name: '24V DC Booster Pump (100 GPD)', category: 'Electrical', cost: 1100, price: 1950 },
+          { id: 'c7', name: 'SMPS Power Supply Adapter 24V', category: 'Electrical', cost: 340, price: 680 },
+          { id: 'c8', name: 'Solenoid Valve (SV) 24V', category: 'Valve / Fitting', cost: 160, price: 350 },
+          { id: 'c9', name: 'UV Lamp 11W (Philips)', category: 'Electrical', cost: 280, price: 550 },
+          { id: 'c10', name: 'Mineral + Copper Cartridge', category: 'Filter', cost: 240, price: 500 },
+          { id: 'c11', name: 'TDS Controller & Elbow Set', category: 'Valve / Fitting', cost: 85, price: 220 },
+          { id: 'c12', name: 'Annual Maintenance Contract (AMC)', category: 'Service / AMC', cost: 950, price: 2800 }
+        ],
+        entries: [
+          {
+            id: 'e1003',
+            billNo: 'INV-2026-1003',
+            date: todayISO,
+            nextDueDate: sixMonthsISO,
+            customerName: 'Sundararajan K',
+            customerPhone: '98421 77412',
+            area: 'KK Nagar, Madurai',
+            brand: 'Kent Grand+ RO+UV',
+            serviceType: 'RO Membrane Change',
+            tds: '740 ppm → 46 ppm',
+            technician: 'Karthik M',
+            parts: [
+              { name: 'RO Membrane 80 GPD (High TDS)', hsn: '8421', qty: 1, rate: 1450 },
+              { name: 'Spun Sediment Filter 10"', hsn: '8421', qty: 1, rate: 250 }
+            ],
+            laborCharge: 250,
+            discount: 50,
+            gstRate: 0,
+            gstAmount: 0,
+            grandTotal: 1900,
+            paymentStatus: 'Paid',
+            paymentMode: 'UPI / GPay',
+            amountPaid: 1900,
+            notes: 'Flushed membrane for 15 mins; TDS calibrated to 46 ppm.'
+          },
+          {
+            id: 'e1002',
+            billNo: 'INV-2026-1002',
+            date: todayISO,
+            nextDueDate: sixMonthsISO,
+            customerName: 'Dr. Priyaadarshini',
+            customerPhone: '94431 20984',
+            area: 'Anna Nagar, Madurai',
+            brand: 'Aquaguard Aura RO+UV',
+            serviceType: 'Filter Kit Replacement',
+            tds: '590 ppm → 38 ppm',
+            technician: 'Senthil Kumar',
+            parts: [
+              { name: 'Complete 4-Filter Service Kit', hsn: '8421', qty: 1, rate: 1150 }
+            ],
+            laborCharge: 200,
+            discount: 0,
+            gstRate: 0,
+            gstAmount: 0,
+            grandTotal: 1350,
+            paymentStatus: 'Pending',
+            paymentMode: 'Cash',
+            amountPaid: 0,
+            notes: 'Customer requested payment via GPay by evening.'
+          },
+          {
+            id: 'e1001',
+            billNo: 'INV-2026-1001',
+            date: yesterdayISO,
+            nextDueDate: sixMonthsISO,
+            customerName: 'Hotel Saravana Bhavan Staff Qtrs',
+            customerPhone: '98940 31120',
+            area: 'Tallakulam, Madurai',
+            brand: 'Commercial 25/50 LPH RO Plant',
+            serviceType: 'Booster Pump / SMPS Repair',
+            tds: '820 ppm → 55 ppm',
+            technician: 'Vignesh R',
+            parts: [
+              { name: '24V DC Booster Pump (100 GPD)', hsn: '8413', qty: 1, rate: 1950 },
+              { name: 'Solenoid Valve (SV) 24V', hsn: '8481', qty: 1, rate: 350 }
+            ],
+            laborCharge: 350,
+            discount: 150,
+            gstRate: 0,
+            gstAmount: 0,
+            grandTotal: 2500,
+            paymentStatus: 'Paid',
+            paymentMode: 'Cash',
+            amountPaid: 2500,
+            notes: 'Pressure restored to 85 PSI.'
+          }
+        ],
+        expenses: [
+          {
+            id: 'x1',
+            date: todayISO,
+            category: 'Petrol / Travel Allowance',
+            description: 'Daily field petrol allowance - Karthik & Senthil',
+            mode: 'Cash',
+            amount: 350
+          },
+          {
+            id: 'x2',
+            date: twoDaysAgoISO,
+            category: 'Wholesale Spare Parts Purchase',
+            description: 'Restocked 5x 80GPD Membranes & Spun Filters',
+            mode: 'UPI / GPay',
+            amount: 2450
+          }
+        ],
+        nextBillSeq: 1004
+      };
+    }
+
+    let appState = loadState();
+    let currentLineItems = [];
+    let currentPrintFormat = 'a4-invoice';
+    let activeBillEntry = null;
+
+    // Date Helpers
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getOffsetDateISO(daysOffset) {
+      const d = new Date();
+      d.setDate(d.getDate() + daysOffset);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatIndianDate(isoDate) {
+      if (!isoDate) return '';
+      const parts = isoDate.split('-');
+      if (parts.length !== 3) return isoDate;
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    function formatINR(num) {
+      const val = Number(num) || 0;
+      return '₹' + val.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    }
+
+    // Storage Management
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultState();
+        const parsed = JSON.parse(raw);
+        return { ...getDefaultState(), ...parsed };
+      } catch (e) {
+        console.error('Error loading storage:', e);
+        return getDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        showToast('Warning: Could not save to browser storage.', 'error');
+      }
+    }
+
+    // Toast Feedback
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const borderClass = type === 'error' ? 'border-rose-500/50 text-rose-200' : 'border-gold-400/50 text-gold-100';
+      const iconClass = type === 'error' ? 'fa-circle-exclamation text-rose-400' : 'fa-circle-check text-gold-400';
+      toast.className = `pointer-events-auto bg-obsidian-800/95 backdrop-blur-md border ${borderClass} px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 text-xs sm:text-sm font-medium transition-all duration-300 transform translate-y-0`;
+      toast.innerHTML = `<i class="fa-solid ${iconClass}"></i><span>${escapeHTML(message)}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function escapeHTML(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Tab Navigation
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        if (btn.dataset.tab === tabId) {
+          btn.classList.add('bg-gold-400/15', 'text-gold-300', 'border', 'border-gold-400/35');
+          btn.classList.remove('text-gray-400', 'hover:text-white', 'hover:bg-obsidian-800');
+        } else {
+          btn.classList.remove('bg-gold-400/15', 'text-gold-300', 'border', 'border-gold-400/35');
+          btn.classList.add('text-gray-400', 'hover:text-white', 'hover:bg-obsidian-800');
+        }
+      });
+
+      if (tabId === 'dashboard') {
+        renderDashboard();
+      } else if (tabId === 'work-entry') {
+        populateWorkEntryDropdowns();
+      } else if (tabId === 'catalog') {
+        renderCatalog();
+      } else if (tabId === 'expenses') {
+        renderExpenses();
+      } else if (tabId === 'settings') {
+        renderSettings();
+      }
+    }
+
+    // Header & Dynamic Monogram Logo
+    function updateHeaderBranding() {
+      const { bizName, tagline } = appState.settings;
+      document.getElementById('header-biz-name').textContent = bizName || 'AquaPure RO Care';
+      document.getElementById('header-biz-tagline').textContent = tagline || 'RO Service & Spares';
+      document.getElementById('header-today-date').textContent = formatIndianDate(getTodayISO());
+
+      // Compute clean 2-letter monogram
+      const words = (bizName || 'AP').trim().split(/\s+/);
+      let initials = '';
+      if (words.length >= 2) {
+        initials = (words[0][0] + words[1][0]).toUpperCase();
+      } else if (words[0]) {
+        initials = words[0].substring(0, 2).toUpperCase();
+      } else {
+        initials = 'RO';
+      }
+      document.getElementById('brand-monogram').textContent = initials;
+    }
+
+    // =========================================================================
+    // TAB 1: DASHBOARD & LEDGER RENDERING
+    // =========================================================================
+    function renderDashboard() {
+      const today = getTodayISO();
+      const currentMonthPrefix = today.substring(0, 7); // YYYY-MM
+
+      let todayCollection = 0;
+      let todayEntriesCount = 0;
+      let todayBilled = 0;
+      let pendingDues = 0;
+      let pendingCount = 0;
+      let monthRevenue = 0;
+      let monthCollected = 0;
+      let totalCollectedAllTime = 0;
+
+      // Technician stats map
+      const techStats = {};
+      appState.technicians.forEach(t => {
+        techStats[t.name] = { name: t.name, jobs: 0, billed: 0, collected: 0 };
+      });
+
+      appState.entries.forEach(entry => {
+        const total = Number(entry.grandTotal) || 0;
+        const paid = entry.paymentStatus === 'Paid' ? total : (Number(entry.amountPaid) || 0);
+        const due = Math.max(0, total - paid);
+
+        totalCollectedAllTime += paid;
+
+        if (entry.date === today) {
+          todayEntriesCount++;
+          todayBilled += total;
+          todayCollection += paid;
+        }
+
+        if (entry.date && entry.date.startsWith(currentMonthPrefix)) {
+          monthRevenue += total;
+          monthCollected += paid;
+        }
+
+        if (due > 0) {
+          pendingDues += due;
+          pendingCount++;
+        }
+
+        const tName = entry.technician || 'Unassigned';
+        if (!techStats[tName]) {
+          techStats[tName] = { name: tName, jobs: 0, billed: 0, collected: 0 };
+        }
+        techStats[tName].jobs += 1;
+        techStats[tName].billed += total;
+        techStats[tName].collected += paid;
+      });
+
+      const totalExpenses = appState.expenses.reduce((sum, x) => sum + (Number(x.amount) || 0), 0);
+      const netCash = totalCollectedAllTime - totalExpenses;
+
+      // Update KPI Cards
+      document.getElementById('kpi-today-collection').textContent = formatINR(todayCollection);
+      document.getElementById('kpi-today-jobs-sub').textContent = `${todayEntriesCount} service job${todayEntriesCount === 1 ? '' : 's'} logged today`;
+      document.getElementById('kpi-today-entries').textContent = todayEntriesCount;
+      document.getElementById('kpi-today-billed').textContent = `Billed Value: ${formatINR(todayBilled)}`;
+      document.getElementById('kpi-pending-dues').textContent = formatINR(pendingDues);
+      document.getElementById('kpi-pending-count').textContent = `${pendingCount} unpaid / partial bill${pendingCount === 1 ? '' : 's'}`;
+      document.getElementById('kpi-month-revenue').textContent = formatINR(monthRevenue);
+      document.getElementById('kpi-month-collected').textContent = `Collected: ${formatINR(monthCollected)}`;
+      document.getElementById('kpi-net-cash').textContent = formatINR(netCash);
+      document.getElementById('kpi-total-expenses').textContent = `Expenses: ${formatINR(totalExpenses)}`;
+
+      // Render Technician Summary Strip
+      const techGrid = document.getElementById('tech-summary-grid');
+      techGrid.innerHTML = Object.values(techStats).map(t => `
+        <div class="p-3.5 rounded-xl bg-obsidian-950/80 border border-gold-400/15 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-semibold text-sm text-white">${escapeHTML(t.name)}</span>
+            <span class="px-2 py-0.5 rounded-md bg-gold-400/10 text-gold-300 font-mono text-[11px] font-semibold">
+              ${t.jobs} Jobs
+            </span>
+          </div>
+          <div class="flex items-center justify-between text-xs text-gray-400 pt-1 border-t border-gray-800/80">
+            <span>Billed: <strong class="text-gray-200 font-mono">${formatINR(t.billed)}</strong></span>
+            <span>Collected: <strong class="text-emerald-400 font-mono">${formatINR(t.collected)}</strong></span>
+          </div>
+        </div>
+      `).join('');
+
+      // Populate Technician Filter Dropdown
+      const filterTech = document.getElementById('filter-tech');
+      const currentVal = filterTech.value;
+      filterTech.innerHTML = `<option value="ALL">All Technicians</option>` +
+        appState.technicians.map(t => `<option value="${escapeHTML(t.name)}">${escapeHTML(t.name)}</option>`).join('');
+      if ([...filterTech.options].some(o => o.value === currentVal)) {
+        filterTech.value = currentVal;
+      }
+
+      renderLedger();
+    }
+
+    function renderLedger() {
+      const search = (document.getElementById('filter-search').value || '').toLowerCase().trim();
+      const techFilter = document.getElementById('filter-tech').value;
+      const statusFilter = document.getElementById('filter-status').value;
+      const dateFrom = document.getElementById('filter-date-from').value;
+      const dateTo = document.getElementById('filter-date-to').value;
+
+      const filtered = appState.entries.filter(item => {
+        if (techFilter !== 'ALL' && item.technician !== techFilter) return false;
+        if (statusFilter !== 'ALL' && item.paymentStatus !== statusFilter) return false;
+        if (dateFrom && item.date < dateFrom) return false;
+        if (dateTo && item.date > dateTo) return false;
+        if (search) {
+          const hay = `${item.billNo} ${item.customerName} ${item.customerPhone} ${item.area} ${item.brand} ${item.serviceType}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      }).sort((a, b) => (b.date.localeCompare(a.date) || b.billNo.localeCompare(a.billNo)));
+
+      const tbody = document.getElementById('ledger-table-body');
+      const emptyState = document.getElementById('ledger-empty-state');
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      tbody.innerHTML = filtered.map(entry => {
+        const total = Number(entry.grandTotal) || 0;
+        const paid = entry.paymentStatus === 'Paid' ? total : (Number(entry.amountPaid) || 0);
+        const due = Math.max(0, total - paid);
+
+        let badgeHTML = '';
+        if (entry.paymentStatus === 'Paid') {
+          badgeHTML = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Paid • ${escapeHTML(entry.paymentMode)}</span>`;
+        } else if (entry.paymentStatus === 'Partial') {
+          badgeHTML = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30">Partial (Due ${formatINR(due)})</span>`;
+        } else {
+          badgeHTML = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">Pending Due</span>`;
+        }
+
+        const partsSummary = (entry.parts && entry.parts.length > 0)
+          ? entry.parts.map(p => `${p.name} (x${p.qty})`).join(', ')
+          : 'Service / Labor Only';
+
+        return `
+          <tr class="hover:bg-obsidian-750/60 transition">
+            <td class="py-3.5 px-3.5 whitespace-nowrap">
+              <div class="font-mono font-bold text-gold-300 text-xs">${escapeHTML(entry.billNo)}</div>
+              <div class="text-[11px] text-gray-400">${formatIndianDate(entry.date)}</div>
+            </td>
+            <td class="py-3.5 px-3.5">
+              <div class="font-semibold text-white">${escapeHTML(entry.customerName)}</div>
+              <div class="text-xs text-gray-400 font-mono">${escapeHTML(entry.customerPhone)} ${entry.area ? '• ' + escapeHTML(entry.area) : ''}</div>
+            </td>
+            <td class="py-3.5 px-3.5 max-w-[240px]">
+              <div class="font-medium text-gray-200 truncate">${escapeHTML(entry.serviceType)}</div>
+              <div class="text-[11px] text-gray-400 truncate" title="${escapeHTML(partsSummary)}">${escapeHTML(entry.brand)} • ${escapeHTML(partsSummary)}</div>
+            </td>
+            <td class="py-3.5 px-3.5 whitespace-nowrap">
+              <span class="px-2.5 py-1 rounded-lg bg-obsidian-950 border border-gray-800 text-xs text-gray-300">${escapeHTML(entry.technician)}</span>
+            </td>
+            <td class="py-3.5 px-3.5 text-right whitespace-nowrap font-mono font-bold text-white">
+              ${formatINR(total)}
+            </td>
+            <td class="py-3.5 px-3.5 text-center whitespace-nowrap">
+              ${badgeHTML}
+            </td>
+            <td class="py-3.5 px-3.5 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                ${due > 0 ? `
+                  <button onclick="markEntryPaid('${entry.id}')" title="Mark Full Payment Received" class="px-2 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 text-xs font-semibold transition">
+                    <i class="fa-solid fa-check"></i> Settle
+                  </button>
+                ` : ''}
+                <button onclick="openBillModal('${entry.id}')" title="View / Print Receipt" class="p-2 rounded-lg bg-gold-400/15 hover:bg-gold-400/25 text-gold-300 border border-gold-400/30 text-xs transition">
+                  <i class="fa-solid fa-print"></i>
+                </button>
+                <button onclick="editWorkEntry('${entry.id}')" title="Edit Entry" class="p-2 rounded-lg bg-obsidian-750 hover:bg-obsidian-700 text-gray-300 border border-gray-700 text-xs transition">
+                  <i class="fa-solid fa-pen"></i>
+                </button>
+                <button onclick="deleteWorkEntry('${entry.id}')" title="Delete Entry" class="p-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs transition">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function clearLedgerFilters() {
+      document.getElementById('filter-search').value = '';
+      document.getElementById('filter-tech').value = 'ALL';
+      document.getElementById('filter-status').value = 'ALL';
+      document.getElementById('filter-date-from').value = '';
+      document.getElementById('filter-date-to').value = '';
+      renderLedger();
+    }
+
+    function markEntryPaid(id) {
+      const idx = appState.entries.findIndex(e => e.id === id);
+      if (idx === -1) return;
+      appState.entries[idx].paymentStatus = 'Paid';
+      appState.entries[idx].amountPaid = appState.entries[idx].grandTotal;
+      saveState();
+      renderDashboard();
+      showToast(`Bill ${appState.entries[idx].billNo} marked as fully Paid!`);
+    }
+
+    function deleteWorkEntry(id) {
+      appState.entries = appState.entries.filter(e => e.id !== id);
+      saveState();
+      renderDashboard();
+      showToast('Work entry deleted from ledger.');
+    }
+
+    // =========================================================================
+    // TAB 2: DAILY WORK ENTRY & POS BILLING LOGIC
+    // =========================================================================
+    function populateWorkEntryDropdowns() {
+      // Technicians
+      const techSel = document.getElementById('entry-technician');
+      if (techSel) {
+        const prevTech = techSel.value;
+        techSel.innerHTML = appState.technicians.map(t => `<option value="${escapeHTML(t.name)}">${escapeHTML(t.name)}</option>`).join('');
+        if (prevTech && [...techSel.options].some(o => o.value === prevTech)) {
+          techSel.value = prevTech;
+        }
+      }
+
+      // Catalog Parts
+      const partSel = document.getElementById('quick-part-select');
+      if (partSel) {
+        partSel.innerHTML = `<option value="">-- Select from Rate Card --</option>` +
+          appState.catalog.map(c => `<option value="${c.id}">${escapeHTML(c.name)} (${formatINR(c.price)})</option>`).join('');
+      }
+
+      if (!document.getElementById('entry-edit-id').value) {
+        document.getElementById('form-bill-badge').textContent = `INV-2026-${appState.nextBillSeq}`;
+        if (!document.getElementById('entry-date').value) {
+          document.getElementById('entry-date').value = getTodayISO();
+        }
+        if (!document.getElementById('entry-next-due').value) {
+          document.getElementById('entry-next-due').value = getOffsetDateISO(180);
+        }
+      }
+      renderLineItems();
+      recalculateBillTotals();
+    }
+
+    function addSelectedCatalogPart() {
+      const sel = document.getElementById('quick-part-select');
+      const partId = sel.value;
+      if (!partId) {
+        showToast('Please select a spare part from the dropdown first.', 'error');
+        return;
+      }
+      const item = appState.catalog.find(c => c.id === partId);
+      if (!item) return;
+
+      const existing = currentLineItems.find(li => li.name === item.name && li.rate === item.price);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        currentLineItems.push({ name: item.name, qty: 1, rate: Number(item.price) });
+      }
+      sel.value = '';
+      renderLineItems();
+      recalculateBillTotals();
+    }
+
+    function addCustomPartRow() {
+      currentLineItems.push({ name: '', qty: 1, rate: 0 });
+      renderLineItems();
+      recalculateBillTotals();
+    }
+
+    function updateLineItem(index, field, value) {
+      if (!currentLineItems[index]) return;
+      if (field === 'name') {
+        currentLineItems[index].name = value;
+      } else if (field === 'qty') {
+        currentLineItems[index].qty = Math.max(1, parseInt(value, 10) || 1);
+      } else if (field === 'rate') {
+        currentLineItems[index].rate = Math.max(0, parseFloat(value) || 0);
+      }
+      recalculateBillTotals();
+      // Update row total text without losing input focus
+      const rowTotalEl = document.getElementById(`line-total-${index}`);
+      if (rowTotalEl) {
+        rowTotalEl.textContent = formatINR(currentLineItems[index].qty * currentLineItems[index].rate);
+      }
+    }
+
+    function removeLineItem(index) {
+      currentLineItems.splice(index, 1);
+      renderLineItems();
+      recalculateBillTotals();
+    }
+
+    function renderLineItems() {
+      const container = document.getElementById('entry-parts-list');
+      const emptyMsg = document.getElementById('entry-parts-empty');
+
+      if (currentLineItems.length === 0) {
+        container.innerHTML = '';
+        emptyMsg.classList.remove('hidden');
+        return;
+      }
+
+      emptyMsg.classList.add('hidden');
+      container.innerHTML = currentLineItems.map((item, idx) => `
+        <div class="grid grid-cols-12 gap-2 items-center bg-obsidian-950/90 p-2.5 rounded-xl border border-gray-800">
+          <div class="col-span-12 sm:col-span-6">
+            <input type="text" value="${escapeHTML(item.name)}" oninput="updateLineItem(${idx}, 'name', this.value)" placeholder="Part / Filter description" class="luxury-input w-full px-2.5 py-1.5 rounded-lg text-xs" />
+          </div>
+          <div class="col-span-4 sm:col-span-2">
+            <input type="number" min="1" value="${item.qty}" oninput="updateLineItem(${idx}, 'qty', this.value)" title="Quantity" class="luxury-input w-full px-2 py-1.5 rounded-lg text-xs text-center font-mono" />
+          </div>
+          <div class="col-span-4 sm:col-span-2">
+            <input type="number" min="0" value="${item.rate}" oninput="updateLineItem(${idx}, 'rate', this.value)" title="Unit Price (₹)" class="luxury-input w-full px-2 py-1.5 rounded-lg text-xs text-right font-mono" />
+          </div>
+          <div class="col-span-4 sm:col-span-2 flex items-center justify-end gap-1.5">
+            <span id="line-total-${idx}" class="font-mono text-xs font-semibold text-gold-200">${formatINR(item.qty * item.rate)}</span>
+            <button type="button" onclick="removeLineItem(${idx})" class="text-rose-400 hover:text-rose-300 p-1">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function handlePaymentStatusChange() {
+      const status = document.getElementById('entry-payment-status').value;
+      const partialWrapper = document.getElementById('partial-paid-wrapper');
+      if (status === 'Partial') {
+        partialWrapper.classList.remove('hidden');
+      } else {
+        partialWrapper.classList.add('hidden');
+      }
+      recalculateBillTotals();
+    }
+
+    function recalculateBillTotals() {
+      const partsSubtotal = currentLineItems.reduce((sum, item) => sum + ((Number(item.qty) || 0) * (Number(item.rate) || 0)), 0);
+      const labor = Math.max(0, Number(document.getElementById('entry-labor-charge').value) || 0);
+      const discount = Math.max(0, Number(document.getElementById('entry-discount').value) || 0);
+      const gstRate = Math.max(0, Number(document.getElementById('entry-gst-rate').value) || 0);
+      const taxableSubtotal = Math.max(0, partsSubtotal + labor - discount);
+      const gstAmount = Math.round((taxableSubtotal * gstRate) / 100);
+      const grandTotal = taxableSubtotal + gstAmount;
+
+      document.getElementById('calc-parts-subtotal').textContent = formatINR(partsSubtotal);
+      document.getElementById('calc-gst-label').textContent = `${gstRate}%`;
+      document.getElementById('calc-gst-amount').textContent = formatINR(gstAmount);
+      document.getElementById('calc-grand-total').textContent = formatINR(grandTotal);
+      return { partsSubtotal, labor, discount, gstRate, gstAmount, grandTotal };
+    }
+
+    function saveWorkEntry(shouldPrint) {
+      const customerName = document.getElementById('entry-customer-name').value.trim();
+      const customerPhone = document.getElementById('entry-customer-phone').value.trim();
+      const date = document.getElementById('entry-date').value || getTodayISO();
+      const nextDueDate = document.getElementById('entry-next-due').value || '';
+
+      if (!customerName) {
+        showToast('Please enter the Customer Name.', 'error');
+        document.getElementById('entry-customer-name').focus();
+        return;
+      }
+
+      const validParts = currentLineItems
+        .filter(p => p.name.trim() !== '')
+        .map(p => ({ name: p.name.trim(), hsn: '8421', qty: Number(p.qty) || 1, rate: Number(p.rate) || 0 }));
+
+      const { labor, discount, gstRate, gstAmount, grandTotal } = recalculateBillTotals();
+      const paymentStatus = document.getElementById('entry-payment-status').value;
+      const paymentMode = document.getElementById('entry-payment-mode').value;
+      let amountPaid = 0;
+
+      if (paymentStatus === 'Paid') {
+        amountPaid = grandTotal;
+      } else if (paymentStatus === 'Partial') {
+        amountPaid = Math.min(grandTotal, Math.max(0, Number(document.getElementById('entry-amount-paid').value) || 0));
+      }
+
+      const editId = document.getElementById('entry-edit-id').value;
+      let savedEntryId = '';
+
+      if (editId) {
+        const idx = appState.entries.findIndex(e => e.id === editId);
+        if (idx !== -1) {
+          appState.entries[idx] = {
+            ...appState.entries[idx],
+            date,
+            nextDueDate,
+            customerName,
+            customerPhone: customerPhone || 'N/A',
+            area: document.getElementById('entry-area').value.trim(),
+            brand: document.getElementById('entry-brand').value,
+            serviceType: document.getElementById('entry-service-type').value,
+            tds: document.getElementById('entry-tds').value.trim(),
+            technician: document.getElementById('entry-technician').value,
+            parts: validParts,
+            laborCharge: labor,
+            discount,
+            gstRate,
+            gstAmount,
+            grandTotal,
+            paymentStatus,
+            paymentMode,
+            amountPaid,
+            notes: document.getElementById('entry-notes').value.trim()
+          };
+          savedEntryId = editId;
+          showToast(`Updated Invoice ${appState.entries[idx].billNo}!`);
+        }
+      } else {
+        const billNo = `INV-2026-${appState.nextBillSeq++}`;
+        const newEntry = {
+          id: 'e' + Date.now(),
+          billNo,
+          date,
+          nextDueDate,
+          customerName,
+          customerPhone: customerPhone || 'N/A',
+          area: document.getElementById('entry-area').value.trim(),
+          brand: document.getElementById('entry-brand').value,
+          serviceType: document.getElementById('entry-service-type').value,
+          tds: document.getElementById('entry-tds').value.trim(),
+          technician: document.getElementById('entry-technician').value,
+          parts: validParts,
+          laborCharge: labor,
+          discount,
+          gstRate,
+          gstAmount,
+          grandTotal,
+          paymentStatus,
+          paymentMode,
+          amountPaid,
+          notes: document.getElementById('entry-notes').value.trim()
+        };
+        appState.entries.unshift(newEntry);
+        savedEntryId = newEntry.id;
+        showToast(`Saved Work Log & Generated ${billNo}!`);
+      }
+
+      saveState();
+      resetWorkEntryForm();
+
+      if (shouldPrint && savedEntryId) {
+        openBillModal(savedEntryId);
+      } else {
+        switchTab('dashboard');
+      }
+    }
+
+    function editWorkEntry(id) {
+      const entry = appState.entries.find(e => e.id === id);
+      if (!entry) return;
+
+      switchTab('work-entry');
+      document.getElementById('entry-edit-id').value = entry.id;
+      document.getElementById('form-mode-title').textContent = `Edit Work Entry & Invoice (${entry.billNo})`;
+      document.getElementById('form-bill-badge').textContent = entry.billNo;
+      document.getElementById('cancel-edit-btn').classList.remove('hidden');
+
+      document.getElementById('entry-date').value = entry.date;
+      document.getElementById('entry-next-due').value = entry.nextDueDate || getOffsetDateISO(180);
+      document.getElementById('entry-technician').value = entry.technician;
+      document.getElementById('entry-customer-name').value = entry.customerName;
+      document.getElementById('entry-customer-phone').value = entry.customerPhone === 'N/A' ? '' : entry.customerPhone;
+      document.getElementById('entry-area').value = entry.area || '';
+      document.getElementById('entry-brand').value = entry.brand;
+      document.getElementById('entry-service-type').value = entry.serviceType;
+      document.getElementById('entry-tds').value = entry.tds || '';
+      document.getElementById('entry-notes').value = entry.notes || '';
+      document.getElementById('entry-labor-charge').value = entry.laborCharge || 0;
+      document.getElementById('entry-discount').value = entry.discount || 0;
+      document.getElementById('entry-gst-rate').value = entry.gstRate || 0;
+      document.getElementById('entry-payment-status').value = entry.paymentStatus;
+      document.getElementById('entry-payment-mode').value = entry.paymentMode;
+      document.getElementById('entry-amount-paid').value = entry.amountPaid || 0;
+
+      currentLineItems = (entry.parts || []).map(p => ({ ...p }));
+      handlePaymentStatusChange();
+      renderLineItems();
+      recalculateBillTotals();
+    }
+
+    function resetWorkEntryForm() {
+      document.getElementById('entry-edit-id').value = '';
+      document.getElementById('form-mode-title').textContent = 'New Daily Work Entry & POS Bill';
+      document.getElementById('form-bill-badge').textContent = `INV-2026-${appState.nextBillSeq}`;
+      document.getElementById('cancel-edit-btn').classList.add('hidden');
+
+      document.getElementById('entry-date').value = getTodayISO();
+      document.getElementById('entry-next-due').value = getOffsetDateISO(180);
+      document.getElementById('entry-customer-name').value = '';
+      document.getElementById('entry-customer-phone').value = '';
+      document.getElementById('entry-area').value = '';
+      document.getElementById('entry-tds').value = '';
+      document.getElementById('entry-notes').value = '';
+      document.getElementById('entry-labor-charge').value = '250';
+      document.getElementById('entry-discount').value = '0';
+      document.getElementById('entry-gst-rate').value = '0';
+      document.getElementById('entry-payment-status').value = 'Paid';
+      document.getElementById('entry-payment-mode').value = 'UPI / GPay';
+      document.getElementById('entry-amount-paid').value = '0';
+      document.getElementById('partial-paid-wrapper').classList.add('hidden');
+
+      currentLineItems = [];
+      renderLineItems();
+      recalculateBillTotals();
+    }
+
+    // =========================================================================
+    // TAB 3: CATALOG / RATE CARD MANAGEMENT
+    // =========================================================================
+    function renderCatalog() {
+      const search = (document.getElementById('cat-search').value || '').toLowerCase().trim();
+      const filtered = appState.catalog.filter(item =>
+        item.name.toLowerCase().includes(search) || item.category.toLowerCase().includes(search)
+      );
+
+      const tbody = document.getElementById('catalog-table-body');
+      tbody.innerHTML = filtered.map(item => `
+        <tr class="hover:bg-obsidian-750/60 transition">
+          <td class="py-3 px-4 font-medium text-white">${escapeHTML(item.name)}</td>
+          <td class="py-3 px-4">
+            <span class="px-2 py-0.5 rounded-md bg-obsidian-950 border border-gray-800 text-[11px] text-gray-300">${escapeHTML(item.category)}</span>
+          </td>
+          <td class="py-3 px-4 text-right font-mono text-gray-400">${item.cost ? formatINR(item.cost) : '-'}</td>
+          <td class="py-3 px-4 text-right font-mono font-bold text-gold-300">${formatINR(item.price)}</td>
+          <td class="py-3 px-4 text-right whitespace-nowrap">
+            <button onclick="editCatalogItem('${item.id}')" class="p-1.5 rounded-lg bg-obsidian-750 hover:bg-obsidian-700 text-gray-300 border border-gray-700 text-xs mr-1">
+              <i class="fa-solid fa-pen"></i>
+            </button>
+            <button onclick="deleteCatalogItem('${item.id}')" class="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function saveCatalogItem() {
+      const name = document.getElementById('cat-name').value.trim();
+      const category = document.getElementById('cat-category').value;
+      const price = Number(document.getElementById('cat-price').value);
+      const cost = Number(document.getElementById('cat-cost').value) || 0;
+      const editId = document.getElementById('cat-edit-id').value;
+
+      if (!name || isNaN(price) || price < 0) {
+        showToast('Enter valid part name and customer rate.', 'error');
+        return;
+      }
+
+      if (editId) {
+        const idx = appState.catalog.findIndex(c => c.id === editId);
+        if (idx !== -1) {
+          appState.catalog[idx] = { ...appState.catalog[idx], name, category, price, cost };
+          showToast('Rate card item updated!');
+        }
+      } else {
+        appState.catalog.push({
+          id: 'c' + Date.now(),
+          name,
+          category,
+          price,
+          cost
+        });
+        showToast('New item added to Rate Card!');
+      }
+
+      saveState();
+      resetCatalogForm();
+      renderCatalog();
+    }
+
+    function editCatalogItem(id) {
+      const item = appState.catalog.find(c => c.id === id);
+      if (!item) return;
+      document.getElementById('cat-edit-id').value = item.id;
+      document.getElementById('cat-name').value = item.name;
+      document.getElementById('cat-category').value = item.category;
+      document.getElementById('cat-price').value = item.price;
+      document.getElementById('cat-cost').value = item.cost || '';
+      document.getElementById('catalog-form-title').textContent = 'Edit Rate Card Item';
+      document.getElementById('cat-cancel-btn').classList.remove('hidden');
+    }
+
+    function resetCatalogForm() {
+      document.getElementById('cat-edit-id').value = '';
+      document.getElementById('cat-name').value = '';
+      document.getElementById('cat-price').value = '';
+      document.getElementById('cat-cost').value = '';
+      document.getElementById('catalog-form-title').textContent = 'Add Spare Part / Service';
+      document.getElementById('cat-cancel-btn').classList.add('hidden');
+    }
+
+    function deleteCatalogItem(id) {
+      appState.catalog = appState.catalog.filter(c => c.id !== id);
+      saveState();
+      renderCatalog();
+      showToast('Item removed from Rate Card.');
+    }
+
+    // =========================================================================
+    // TAB 4: EXPENSES & CASHBOOK
+    // =========================================================================
+    function renderExpenses() {
+      if (!document.getElementById('exp-date').value) {
+        document.getElementById('exp-date').value = getTodayISO();
+      }
+      const total = appState.expenses.reduce((sum, x) => sum + (Number(x.amount) || 0), 0);
+      document.getElementById('expense-total-badge').textContent = formatINR(total);
+
+      const sorted = [...appState.expenses].sort((a, b) => b.date.localeCompare(a.date));
+      const tbody = document.getElementById('expenses-table-body');
+      tbody.innerHTML = sorted.map(exp => `
+        <tr class="hover:bg-obsidian-750/60 transition">
+          <td class="py-3 px-4 font-mono text-xs text-gray-300 whitespace-nowrap">${formatIndianDate(exp.date)}</td>
+          <td class="py-3 px-4">
+            <span class="px-2 py-0.5 rounded-md bg-obsidian-950 border border-gray-800 text-[11px] text-gold-200">${escapeHTML(exp.category)}</span>
+          </td>
+          <td class="py-3 px-4 text-gray-200">${escapeHTML(exp.description)}</td>
+          <td class="py-3 px-4 text-xs text-gray-400">${escapeHTML(exp.mode)}</td>
+          <td class="py-3 px-4 text-right font-mono font-bold text-rose-400">${formatINR(exp.amount)}</td>
+          <td class="py-3 px-4 text-right">
+            <button onclick="deleteExpense('${exp.id}')" class="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function addExpense() {
+      const date = document.getElementById('exp-date').value || getTodayISO();
+      const category = document.getElementById('exp-category').value;
+      const description = document.getElementById('exp-desc').value.trim();
+      const amount = Number(document.getElementById('exp-amount').value);
+      const mode = document.getElementById('exp-mode').value;
+
+      if (!description || isNaN(amount) || amount <= 0) {
+        showToast('Enter valid expense description and amount.', 'error');
+        return;
+      }
+
+      appState.expenses.unshift({
+        id: 'x' + Date.now(),
+        date,
+        category,
+        description,
+        mode,
+        amount
+      });
+
+      saveState();
+      document.getElementById('exp-desc').value = '';
+      document.getElementById('exp-amount').value = '';
+      renderExpenses();
+      showToast('Expense recorded in cashbook!');
+    }
+
+    function deleteExpense(id) {
+      appState.expenses = appState.expenses.filter(x => x.id !== id);
+      saveState();
+      renderExpenses();
+      showToast('Expense entry removed.');
+    }
+
+    // =========================================================================
+    // TAB 5: SHOP SETTINGS, TECHNICIANS & EXPORT/BACKUP
+    // =========================================================================
+    function renderSettings() {
+      const s = appState.settings;
+      document.getElementById('set-biz-name').value = s.bizName || '';
+      document.getElementById('set-biz-tagline').value = s.tagline || '';
+      document.getElementById('set-biz-phone').value = s.phone || '';
+      document.getElementById('set-biz-upi').value = s.upiId || '';
+      document.getElementById('set-biz-gstin').value = s.gstin || '';
+      document.getElementById('set-biz-signatory').value = s.signatory || 'Authorized Signatory';
+      document.getElementById('set-biz-address').value = s.address || '';
+      document.getElementById('set-biz-footer').value = s.footerNote || '';
+
+      renderTechniciansList();
+    }
+
+    function saveShopSettings() {
+      appState.settings = {
+        bizName: document.getElementById('set-biz-name').value.trim() || 'AquaPure RO Care & Services',
+        tagline: document.getElementById('set-biz-tagline').value.trim(),
+        phone: document.getElementById('set-biz-phone').value.trim(),
+        upiId: document.getElementById('set-biz-upi').value.trim(),
+        gstin: document.getElementById('set-biz-gstin').value.trim().toUpperCase(),
+        signatory: document.getElementById('set-biz-signatory').value.trim() || 'Authorized Signatory',
+        address: document.getElementById('set-biz-address').value.trim(),
+        footerNote: document.getElementById('set-biz-footer').value.trim()
+      };
+      saveState();
+      updateHeaderBranding();
+      showToast('Business settings saved!');
+    }
+
+    function renderTechniciansList() {
+      const list = document.getElementById('technicians-list');
+      list.innerHTML = appState.technicians.map(t => `
+        <div class="flex items-center justify-between p-3 rounded-xl bg-obsidian-950/90 border border-gray-800">
+          <div>
+            <div class="text-sm font-semibold text-white">${escapeHTML(t.name)}</div>
+            <div class="text-xs font-mono text-gray-400">${escapeHTML(t.phone || 'No mobile')}</div>
+          </div>
+          ${appState.technicians.length > 1 ? `
+            <button onclick="removeTechnician('${t.id}')" class="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          ` : ''}
+        </div>
+      `).join('');
+    }
+
+    function addTechnician() {
+      const name = document.getElementById('new-tech-name').value.trim();
+      const phone = document.getElementById('new-tech-phone').value.trim();
+      if (!name) {
+        showToast('Enter technician name.', 'error');
+        return;
+      }
+      appState.technicians.push({
+        id: 't' + Date.now(),
+        name,
+        phone
+      });
+      saveState();
+      document.getElementById('new-tech-name').value = '';
+      document.getElementById('new-tech-phone').value = '';
+      renderTechniciansList();
+      showToast(`Technician ${name} added!`);
+    }
+
+    function removeTechnician(id) {
+      appState.technicians = appState.technicians.filter(t => t.id !== id);
+      saveState();
+      renderTechniciansList();
+      showToast('Technician removed.');
+    }
+
+    function exportRecordsCSV() {
+      const headers = ['Bill No', 'Date', 'Customer Name', 'Mobile', 'Area', 'Purifier Brand', 'Service Type', 'Technician', 'Parts Used', 'Labor Charge', 'Discount', 'Grand Total', 'Payment Status', 'Payment Mode', 'Amount Paid'];
+      const rows = appState.entries.map(e => [
+        e.billNo,
+        formatIndianDate(e.date),
+        `"${(e.customerName || '').replace(/"/g, '""')}"`,
+        `"${(e.customerPhone || '').replace(/"/g, '""')}"`,
+        `"${(e.area || '').replace(/"/g, '""')}"`,
+        `"${(e.brand || '').replace(/"/g, '""')}"`,
+        `"${(e.serviceType || '').replace(/"/g, '""')}"`,
+        `"${(e.technician || '').replace(/"/g, '""')}"`,
+        `"${(e.parts || []).map(p => `${p.name} x${p.qty}`).join('; ')}"`,
+        e.laborCharge || 0,
+        e.discount || 0,
+        e.grandTotal || 0,
+        e.paymentStatus,
+        e.paymentMode,
+        e.amountPaid || 0
+      ]);
+
+      const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `RO_Work_Ledger_${getTodayISO()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV Ledger exported!');
+    }
+
+    function exportBackupJSON() {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `AquaLedger_Backup_${getTodayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Full JSON backup downloaded!');
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed.entries || !parsed.settings) {
+            throw new Error('Invalid backup file format.');
+          }
+          appState = parsed;
+          saveState();
+          updateHeaderBranding();
+          switchTab('dashboard');
+          showToast('Backup restored successfully!');
+        } catch (err) {
+          showToast('Failed to restore backup: Invalid JSON file.', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // BILL / RECEIPT MODAL, THERMAL/A4 SWITCHER & WHATSAPP SHARE
+    // =========================================================================
+    function openBillModal(entryId) {
+      const entry = appState.entries.find(e => e.id === entryId);
+      if (!entry) return;
+      activeBillEntry = entry;
+      renderPrintableBill();
+      document.getElementById('bill-modal').classList.remove('hidden');
+    }
+
+    function closeBillModal() {
+      document.getElementById('bill-modal').classList.add('hidden');
+      activeBillEntry = null;
+    }
+
+    function setPrintFormat(fmt) {
+      currentPrintFormat = fmt;
+      document.querySelectorAll('.fmt-btn').forEach(btn => {
+        btn.classList.remove('bg-gold-400', 'text-obsidian-950');
+        btn.classList.add('text-gray-400');
+      });
+      const activeBtn = document.getElementById(`fmt-${fmt}`);
+      if (activeBtn) {
+        activeBtn.classList.add('bg-gold-400', 'text-obsidian-950');
+        activeBtn.classList.remove('text-gray-400');
+      }
+      renderPrintableBill();
+    }
+
+    function renderPrintableBill() {
+      if (!activeBillEntry) return;
+      const e = activeBillEntry;
+      const s = appState.settings;
+      const printArea = document.getElementById('print-area');
+
+      // Adjust container width based on selected print format
+      printArea.className = `${currentPrintFormat} bg-white text-gray-900 rounded-xl shadow-xl font-sans transition-all`;
+      if (currentPrintFormat === 'thermal-80') {
+        printArea.style.maxWidth = '360px';
+        printArea.style.padding = '18px';
+      } else if (currentPrintFormat === 'thermal-58') {
+        printArea.style.maxWidth = '270px';
+        printArea.style.padding = '14px';
+      } else {
+        printArea.style.maxWidth = '680px';
+        printArea.style.padding = '32px';
+      }
+
+      const partsRows = (e.parts || []).map(p => `
+        <tr class="border-b border-gray-200">
+          <td class="py-1.5 pr-2">${escapeHTML(p.name)}</td>
+          <td class="py-1.5 text-center font-mono">${p.qty}</td>
+          <td class="py-1.5 text-right font-mono">${formatINR(p.rate)}</td>
+          <td class="py-1.5 text-right font-mono font-semibold">${formatINR(p.qty * p.rate)}</td>
+        </tr>
+      `).join('');
+
+      const partsSubtotal = (e.parts || []).reduce((acc, p) => acc + (p.qty * p.rate), 0);
+      const total = Number(e.grandTotal) || 0;
+      const paid = e.paymentStatus === 'Paid' ? total : (Number(e.amountPaid) || 0);
+      const balanceDue = Math.max(0, total - paid);
+
+      printArea.innerHTML = `
+        <div class="text-center border-b-2 border-dashed border-gray-400 pb-3 mb-3">
+          <h2 class="text-base sm:text-lg font-extrabold uppercase tracking-tight text-gray-900">${escapeHTML(s.bizName)}</h2>
+          <p class="text-[11px] text-gray-600">${escapeHTML(s.tagline)}</p>
+          <p class="text-[11px] text-gray-600 mt-0.5">${escapeHTML(s.address)}</p>
+          <p class="text-[11px] font-mono font-semibold text-gray-800 mt-0.5">Ph: ${escapeHTML(s.phone)}</p>
+        </div>
+
+        <div class="flex justify-between text-[11px] mb-2">
+          <div>
+            <div><span class="text-gray-500">Bill No:</span> <strong class="font-mono">${escapeHTML(e.billNo)}</strong></div>
+            <div><span class="text-gray-500">Date:</span> <strong>${formatIndianDate(e.date)}</strong></div>
+          </div>
+          <div class="text-right">
+            <div><span class="text-gray-500">Tech:</span> <strong>${escapeHTML(e.technician)}</strong></div>
+            <div><span class="text-gray-500">Status:</span> <strong>${escapeHTML(e.paymentStatus)}</strong></div>
+          </div>
+        </div>
+
+        <div class="bg-gray-100 rounded-lg p-2.5 text-[11px] mb-3 border border-gray-200">
+          <div class="font-bold text-gray-900">Customer: ${escapeHTML(e.customerName)}</div>
+          <div class="text-gray-700 font-mono">Mobile: ${escapeHTML(e.customerPhone)} ${e.area ? '| ' + escapeHTML(e.area) : ''}</div>
+          <div class="text-gray-700 mt-0.5">Unit: <strong>${escapeHTML(e.brand)}</strong> (${escapeHTML(e.serviceType)})</div>
+          ${e.tds ? `<div class="text-gray-700 font-mono">Water TDS: ${escapeHTML(e.tds)}</div>` : ''}
+        </div>
+
+        <table class="w-full text-[11px] border-collapse mb-3">
+          <thead>
+            <tr class="border-y border-gray-800 text-gray-900 font-bold">
+              <th class="py-1.5 text-left">Item / Service</th>
+              <th class="py-1.5 text-center">Qty</th>
+              <th class="py-1.5 text-right">Rate</th>
+              <th class="py-1.5 text-right">Amt</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${partsRows}
+            <tr class="border-b border-gray-200">
+              <td class="py-1.5 pr-2">Service & Technician Labor</td>
+              <td class="py-1.5 text-center font-mono">1</td>
+              <td class="py-1.5 text-right font-mono">${formatINR(e.laborCharge)}</td>
+              <td class="py-1.5 text-right font-mono font-semibold">${formatINR(e.laborCharge)}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="space-y-1 text-[11px] border-t border-gray-400 pt-2">
+          <div class="flex justify-between text-gray-600">
+            <span>Parts + Service Subtotal</span>
+            <span class="font-mono">${formatINR(partsSubtotal + (Number(e.laborCharge) || 0))}</span>
+          </div>
+          ${Number(e.discount) > 0 ? `
+            <div class="flex justify-between text-gray-700">
+              <span>Discount</span>
+              <span class="font-mono">-${formatINR(e.discount)}</span>
+            </div>
+          ` : ''}
+          <div class="flex justify-between text-sm font-extrabold text-gray-900 border-y-2 border-gray-900 py-1.5 my-1">
+            <span>GRAND TOTAL</span>
+            <span class="font-mono">${formatINR(total)}</span>
+          </div>
+          <div class="flex justify-between text-gray-700">
+            <span>Payment Mode: <strong>${escapeHTML(e.paymentMode)}</strong></span>
+            <span>Paid: <strong class="font-mono">${formatINR(paid)}</strong></span>
+          </div>
+          ${balanceDue > 0 ? `
+            <div class="flex justify-between font-bold text-gray-900">
+              <span>Balance Due</span>
+              <span class="font-mono">${formatINR(balanceDue)}</span>
+            </div>
+          ` : ''}
+        </div>
+
+        ${e.notes ? `<p class="text-[10px] text-gray-600 italic mt-2.5">Note: ${escapeHTML(e.notes)}</p>` : ''}
+
+        <div class="text-center border-t border-dashed border-gray-400 mt-3 pt-2.5 text-[10px] text-gray-600">
+          ${s.upiId ? `<div class="font-mono font-semibold text-gray-800 mb-1">UPI ID: ${escapeHTML(s.upiId)}</div>` : ''}
+          <p>${escapeHTML(s.footerNote)}</p>
+        </div>
+      `;
+
+      // Configure WhatsApp Bill Summary Link
+      const cleanPhone = (e.customerPhone || '').replace(/\D/g, '');
+      const waPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+      const waText = [
+        `*${s.bizName}* — Service Invoice`,
+        `Bill No: *${e.billNo}* | Date: ${formatIndianDate(e.date)}`,
+        `Customer: ${e.customerName}`,
+        `Service: ${e.serviceType} (${e.brand})`,
+        e.tds ? `Water TDS: ${e.tds}` : '',
+        `Total Amount: *${formatINR(total)}*`,
+        `Status: *${e.paymentStatus}* (${e.paymentMode})`,
+        balanceDue > 0 ? `Balance Due: *${formatINR(balanceDue)}*` : '',
+        s.upiId ? `UPI ID: ${s.upiId}` : '',
+        `Thank you for choosing pure water!`
+      ].filter(Boolean).join('\n');
+
+      const waLink = document.getElementById('whatsapp-share-link');
+      waLink.href = waPhone
+        ? `https://wa.me/${waPhone}?text=${encodeURIComponent(waText)}`
+        : `https://wa.me/?text=${encodeURIComponent(waText)}`;
+    }
+
+    // =========================================================================
+    // INITIALIZATION ON LOAD
+    // =========================================================================
+    // BILL / RECEIPT MODAL, EXECUTIVE A4 & THERMAL DESIGN, PDF & WHATSAPP SHARE
+    // =========================================================================
+    function openBillModal(entryId) {
+      const entry = appState.entries.find(e => e.id === entryId);
+      if (!entry) return;
+      activeBillEntry = entry;
+      renderPrintableBill();
+      document.getElementById('bill-modal').classList.remove('hidden');
+    }
+
+    function closeBillModal() {
+      document.getElementById('bill-modal').classList.add('hidden');
+      activeBillEntry = null;
+    }
+
+    function setPrintFormat(fmt) {
+      currentPrintFormat = fmt;
+      document.querySelectorAll('.fmt-btn').forEach(btn => {
+        btn.classList.remove('bg-gold-400', 'text-obsidian-950');
+        btn.classList.add('text-gray-400');
+      });
+      const activeBtn = document.getElementById(`fmt-${fmt}`);
+      if (activeBtn) {
+        activeBtn.classList.add('bg-gold-400', 'text-obsidian-950');
+        activeBtn.classList.remove('text-gray-400');
+      }
+      renderPrintableBill();
+    }
+
+    function getBizMonogram(bizName) {
+      const words = (bizName || 'AP').trim().split(/\s+/);
+      if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+      if (words[0]) return words[0].substring(0, 2).toUpperCase();
+      return 'RO';
+    }
+
+    function renderPrintableBill() {
+      if (!activeBillEntry) return;
+      const e = activeBillEntry;
+      const s = appState.settings;
+      const printArea = document.getElementById('print-area');
+      const monogram = getBizMonogram(s.bizName);
+
+      const parts = e.parts || [];
+      const partsSubtotal = parts.reduce((acc, p) => acc + (p.qty * p.rate), 0);
+      const labor = Number(e.laborCharge) || 0;
+      const discount = Number(e.discount) || 0;
+      const gstRate = Number(e.gstRate) || 0;
+      const gstAmount = Number(e.gstAmount) || 0;
+      const total = Number(e.grandTotal) || 0;
+      const paid = e.paymentStatus === 'Paid' ? total : (Number(e.amountPaid) || 0);
+      const balanceDue = Math.max(0, total - paid);
+
+      // Parse Raw vs Pure TDS if formatted with arrow
+      let rawTds = '';
+      let pureTds = '';
+      if (e.tds) {
+        const tdsParts = e.tds.split(/→|->|to/i);
+        if (tdsParts.length >= 2) {
+          rawTds = tdsParts[0].trim();
+          pureTds = tdsParts[1].trim();
+        } else {
+          pureTds = e.tds.trim();
+        }
+      }
+
+      if (currentPrintFormat === 'thermal-80') {
+        printArea.className = 'thermal-80 bg-white text-gray-900 rounded-xl shadow-xl font-sans transition-all';
+        printArea.style.maxWidth = '360px';
+        printArea.style.padding = '18px';
+
+        const thermalRows = parts.map(p => `
+          <tr class="border-b border-gray-200">
+            <td class="py-1.5 pr-2">${escapeHTML(p.name)}</td>
+            <td class="py-1.5 text-center font-mono">${p.qty}</td>
+            <td class="py-1.5 text-right font-mono">${formatINR(p.rate)}</td>
+            <td class="py-1.5 text-right font-mono font-semibold">${formatINR(p.qty * p.rate)}</td>
+          </tr>
+        `).join('');
+
+        printArea.innerHTML = `
+          <div class="text-center border-b-2 border-dashed border-gray-400 pb-3 mb-3">
+            <h2 class="text-base font-extrabold uppercase tracking-tight text-gray-900">${escapeHTML(s.bizName)}</h2>
+            <p class="text-[11px] text-gray-600">${escapeHTML(s.tagline)}</p>
+            <p class="text-[11px] text-gray-600 mt-0.5">${escapeHTML(s.address)}</p>
+            <p class="text-[11px] font-mono font-semibold text-gray-800 mt-0.5">Ph: ${escapeHTML(s.phone)}</p>
+            ${s.gstin ? `<p class="text-[10px] font-mono text-gray-700">GSTIN: ${escapeHTML(s.gstin)}</p>` : ''}
+          </div>
+
+          <div class="flex justify-between text-[11px] mb-2">
+            <div>
+              <div><span class="text-gray-500">Invoice:</span> <strong class="font-mono">${escapeHTML(e.billNo)}</strong></div>
+              <div><span class="text-gray-500">Date:</span> <strong>${formatIndianDate(e.date)}</strong></div>
+            </div>
+            <div class="text-right">
+              <div><span class="text-gray-500">Tech:</span> <strong>${escapeHTML(e.technician)}</strong></div>
+              <div><span class="text-gray-500">Status:</span> <strong>${escapeHTML(e.paymentStatus.toUpperCase())}</strong></div>
+            </div>
+          </div>
+
+          <div class="bg-gray-100 rounded-lg p-2.5 text-[11px] mb-3 border border-gray-200">
+            <div class="font-bold text-gray-900">Customer: ${escapeHTML(e.customerName)}</div>
+            <div class="text-gray-700 font-mono">Ph: ${escapeHTML(e.customerPhone)} ${e.area ? '| ' + escapeHTML(e.area) : ''}</div>
+            <div class="text-gray-700 mt-0.5">Unit: <strong>${escapeHTML(e.brand)}</strong> (${escapeHTML(e.serviceType)})</div>
+            ${e.tds ? `<div class="text-gray-700 font-mono">TDS: ${escapeHTML(e.tds)}</div>` : ''}
+          </div>
+
+          <table class="w-full text-[11px] border-collapse mb-3">
+            <thead>
+              <tr class="border-y border-gray-800 text-gray-900 font-bold">
+                <th class="py-1.5 text-left">Item / Service</th>
+                <th class="py-1.5 text-center">Qty</th>
+                <th class="py-1.5 text-right">Rate</th>
+                <th class="py-1.5 text-right">Amt</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${thermalRows}
+              <tr class="border-b border-gray-200">
+                <td class="py-1.5 pr-2">Service & Technician Labor</td>
+                <td class="py-1.5 text-center font-mono">1</td>
+                <td class="py-1.5 text-right font-mono">${formatINR(labor)}</td>
+                <td class="py-1.5 text-right font-mono font-semibold">${formatINR(labor)}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="space-y-1 text-[11px] border-t border-gray-400 pt-2">
+            <div class="flex justify-between text-gray-600">
+              <span>Subtotal</span>
+              <span class="font-mono">${formatINR(partsSubtotal + labor)}</span>
+            </div>
+            ${discount > 0 ? `<div class="flex justify-between text-gray-700"><span>Discount</span><span class="font-mono">-${formatINR(discount)}</span></div>` : ''}
+            ${gstRate > 0 ? `<div class="flex justify-between text-gray-700"><span>GST (${gstRate}%)</span><span class="font-mono">+${formatINR(gstAmount)}</span></div>` : ''}
+            <div class="flex justify-between text-sm font-extrabold text-gray-900 border-y-2 border-gray-900 py-1.5 my-1">
+              <span>GRAND TOTAL</span>
+              <span class="font-mono">${formatINR(total)}</span>
+            </div>
+            <div class="flex justify-between text-gray-700">
+              <span>Mode: <strong>${escapeHTML(e.paymentMode)}</strong></span>
+              <span>Paid: <strong class="font-mono">${formatINR(paid)}</strong></span>
+            </div>
+            ${balanceDue > 0 ? `<div class="flex justify-between font-bold text-gray-900"><span>Balance Due</span><span class="font-mono">${formatINR(balanceDue)}</span></div>` : ''}
+          </div>
+
+          ${e.nextDueDate ? `<div class="mt-2.5 text-center bg-gray-100 py-1.5 px-2 rounded text-[10px] font-semibold text-gray-800 border border-gray-300">Next Service Due: ${formatIndianDate(e.nextDueDate)}</div>` : ''}
+          ${e.notes ? `<p class="text-[10px] text-gray-600 italic mt-2">Note: ${escapeHTML(e.notes)}</p>` : ''}
+
+          <div class="text-center border-t border-dashed border-gray-400 mt-3 pt-2.5 text-[10px] text-gray-600">
+            ${s.upiId ? `<div class="font-mono font-semibold text-gray-800 mb-1">UPI ID: ${escapeHTML(s.upiId)}</div>` : ''}
+            <p>${escapeHTML(s.footerNote)}</p>
+          </div>
+        `;
+        return;
+      }
+
+      // EXECUTIVE CORPORATE A4 INVOICE DESIGN
+      printArea.className = 'a4-invoice bg-white text-slate-900 rounded-xl shadow-2xl font-sans transition-all overflow-hidden';
+      printArea.style.maxWidth = '760px';
+      printArea.style.padding = '0';
+
+      // Build unified line items (Parts + Service Labor)
+      const allLineItems = [
+        ...parts.map(p => ({
+          desc: p.name,
+          sub: 'Genuine RO Spare / Consumable',
+          hsn: p.hsn || '8421',
+          qty: Number(p.qty) || 1,
+          rate: Number(p.rate) || 0,
+          amount: (Number(p.qty) || 1) * (Number(p.rate) || 0)
+        })),
+        {
+          desc: `${e.serviceType} — Technician Labor & Inspection`,
+          sub: `Unit: ${e.brand}`,
+          hsn: '9987',
+          qty: 1,
+          rate: labor,
+          amount: labor
+        }
+      ];
+
+      const itemRowsHTML = allLineItems.map((row, idx) => `
+        <tr class="${idx % 2 === 1 ? 'bg-slate-50/90' : 'bg-white'} border-b border-slate-200">
+          <td class="py-2.5 px-3 text-center font-mono text-xs text-slate-500">${idx + 1}</td>
+          <td class="py-2.5 px-3">
+            <div class="font-semibold text-xs sm:text-[13px] text-slate-900">${escapeHTML(row.desc)}</div>
+            <div class="text-[10px] text-slate-500">${escapeHTML(row.sub)}</div>
+          </td>
+          <td class="py-2.5 px-3 text-center font-mono text-xs text-slate-500">${escapeHTML(row.hsn)}</td>
+          <td class="py-2.5 px-3 text-center font-mono text-xs font-semibold text-slate-800">${row.qty}</td>
+          <td class="py-2.5 px-3 text-right font-mono text-xs text-slate-700">${formatINR(row.rate)}</td>
+          <td class="py-2.5 px-3 text-right font-mono text-xs sm:text-[13px] font-bold text-slate-900">${formatINR(row.amount)}</td>
+        </tr>
+      `).join('');
+
+      const isFullyPaid = balanceDue <= 0;
+      const statusStampHTML = isFullyPaid
+        ? `<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md border-2 border-emerald-600 bg-emerald-50 text-emerald-700 font-extrabold text-xs tracking-wider uppercase">
+             <i class="fa-solid fa-circle-check"></i> PAID IN FULL
+           </div>`
+        : `<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md border-2 border-amber-600 bg-amber-50 text-amber-800 font-extrabold text-xs tracking-wider uppercase">
+             <i class="fa-solid fa-clock"></i> BALANCE DUE: ${formatINR(balanceDue)}
+           </div>`;
+
+      printArea.innerHTML = `
+        <!-- Top Gold & Obsidian Accent Bar -->
+        <div style="height: 8px; background: linear-gradient(90deg, #0b0e14 0%, #b89427 45%, #d4af37 75%, #0b0e14 100%);"></div>
+
+        <div class="p-6 sm:p-8">
+          <!-- Executive Header -->
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b-2 border-slate-200">
+            <div class="flex items-start gap-3.5">
+              <!-- Geometric Water-Drop + Gold Monogram SVG Emblem -->
+              <div class="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 shadow-md" style="background: #0b0e14; border: 1.5px solid #d4af37;">
+                <svg width="38" height="38" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M20 4C20 4 9 16.5 9 24.5C9 30.5751 13.9249 35.5 20 35.5C26.0751 35.5 31 30.5751 31 24.5C31 16.5 20 4 20 4Z" stroke="#d4af37" stroke-width="2" fill="rgba(212,175,55,0.12)"/>
+                  <text x="20" y="27" text-anchor="middle" fill="#f3e5ab" font-family="Inter, sans-serif" font-weight="800" font-size="11" letter-spacing="-0.5">${escapeHTML(monogram)}</text>
+                </svg>
+              </div>
+              <div>
+                <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">${escapeHTML(s.bizName)}</h1>
+                ${s.tagline ? `<p class="text-xs font-medium text-amber-800 mt-0.5">${escapeHTML(s.tagline)}</p>` : ''}
+                <p class="text-xs text-slate-600 mt-1 max-w-md">${escapeHTML(s.address)}</p>
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-xs text-slate-700 font-mono">
+                  <span><strong>Ph:</strong> ${escapeHTML(s.phone)}</span>
+                  ${s.gstin ? `<span><strong>GSTIN:</strong> ${escapeHTML(s.gstin)}</span>` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div class="sm:text-right shrink-0">
+              <div class="inline-block px-3 py-1 rounded text-[11px] font-bold uppercase tracking-widest mb-1.5" style="background: #0b0e14; color: #f3e5ab;">
+                ${gstRate > 0 ? 'TAX INVOICE' : 'SERVICE & BILLING INVOICE'}
+              </div>
+              <div class="text-sm font-mono font-extrabold text-slate-900">${escapeHTML(e.billNo)}</div>
+              <div class="text-xs text-slate-600 mt-0.5">Date: <strong>${formatIndianDate(e.date)}</strong></div>
+              <div class="mt-2">${statusStampHTML}</div>
+            </div>
+          </div>
+
+          <!-- Structured Metadata Grid: Customer Details & Service Specs -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 my-5">
+            <!-- Bill To Card -->
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Billed To / Customer Details</div>
+              <div class="text-sm font-bold text-slate-900">${escapeHTML(e.customerName)}</div>
+              <div class="text-xs font-mono text-slate-700 mt-0.5">Phone: ${escapeHTML(e.customerPhone)}</div>
+              ${e.area ? `<div class="text-xs text-slate-600 mt-0.5">Address: ${escapeHTML(e.area)}</div>` : ''}
+            </div>
+
+            <!-- RO Technical & Job Card -->
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between">
+              <div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">RO Unit & Technician Log</div>
+                <div class="grid grid-cols-2 gap-x-2 gap-y-1 text-xs">
+                  <div class="text-slate-500">Purifier Model:</div>
+                  <div class="font-semibold text-slate-900 text-right">${escapeHTML(e.brand)}</div>
+                  <div class="text-slate-500">Service Type:</div>
+                  <div class="font-semibold text-slate-900 text-right">${escapeHTML(e.serviceType)}</div>
+                  <div class="text-slate-500">Technician:</div>
+                  <div class="font-semibold text-slate-900 text-right">${escapeHTML(e.technician)}</div>
+                </div>
+              </div>
+              ${e.tds ? `
+                <div class="mt-2 pt-2 border-t border-slate-200 flex items-center justify-between">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-sky-800">Water Quality (TDS):</span>
+                  <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-900 font-mono text-[11px] font-bold border border-sky-200">
+                    ${rawTds && pureTds ? `Raw ${escapeHTML(rawTds)} → Pure ${escapeHTML(pureTds)}` : escapeHTML(e.tds)}
+                  </span>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          <!-- Itemized Spare Parts & Labor Table -->
+          <div class="rounded-xl border border-slate-300 overflow-hidden mb-5">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr style="background: #0b0e14; color: #f3e5ab;" class="text-[11px] uppercase tracking-wider">
+                  <th class="py-2.5 px-3 text-center w-12">S.No</th>
+                  <th class="py-2.5 px-3">Description / Spare Part</th>
+                  <th class="py-2.5 px-3 text-center w-16">HSN</th>
+                  <th class="py-2.5 px-3 text-center w-14">Qty</th>
+                  <th class="py-2.5 px-3 text-right w-24">Rate (₹)</th>
+                  <th class="py-2.5 px-3 text-right w-28">Amount (₹)</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${itemRowsHTML}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Bottom Summary & Payment Settlement -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-5 items-start">
+            <!-- Left: Payment Mode, Next Due Reminder & Remarks -->
+            <div class="sm:col-span-7 space-y-2.5">
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="px-2.5 py-1 rounded-md bg-slate-100 border border-slate-300 font-semibold text-slate-800">
+                  Payment Mode: <span class="text-slate-950 font-bold">${escapeHTML(e.paymentMode)}</span>
+                </span>
+                ${s.upiId ? `
+                  <span class="px-2.5 py-1 rounded-md bg-amber-50 border border-amber-300 font-mono text-amber-900 font-semibold">
+                    UPI: ${escapeHTML(s.upiId)}
+                  </span>
+                ` : ''}
+              </div>
+
+              ${e.nextDueDate ? `
+                <div class="p-2.5 rounded-lg bg-amber-50/90 border border-amber-300/80 flex items-center gap-2.5 text-xs text-amber-950">
+                  <i class="fa-solid fa-calendar-check text-amber-700 text-sm"></i>
+                  <div>
+                    <span class="font-bold">Recommended Next Filter / RO Service Due:</span>
+                    <span class="font-mono font-extrabold ml-1">${formatIndianDate(e.nextDueDate)}</span>
+                  </div>
+                </div>
+              ` : ''}
+
+              ${e.notes ? `
+                <div class="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                  <strong class="text-slate-800">Technician Remarks:</strong> ${escapeHTML(e.notes)}
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Right: Gold-Accented Totals Box -->
+            <div class="sm:col-span-5 rounded-xl border border-slate-300 overflow-hidden bg-slate-50">
+              <div class="p-3.5 space-y-1.5 text-xs">
+                <div class="flex justify-between text-slate-600">
+                  <span>Parts & Service Subtotal</span>
+                  <span class="font-mono font-semibold text-slate-900">${formatINR(partsSubtotal + labor)}</span>
+                </div>
+                ${discount > 0 ? `
+                  <div class="flex justify-between text-emerald-700">
+                    <span>Service Adjustment / Discount</span>
+                    <span class="font-mono font-semibold">-${formatINR(discount)}</span>
+                  </div>
+                ` : ''}
+                ${gstRate > 0 ? `
+                  <div class="flex justify-between text-slate-600">
+                    <span>GST (${gstRate}%)</span>
+                    <span class="font-mono font-semibold text-slate-900">+${formatINR(gstAmount)}</span>
+                  </div>
+                ` : ''}
+              </div>
+              <div class="px-3.5 py-3 flex items-center justify-between" style="background: linear-gradient(135deg, #0b0e14 0%, #191b20 100%); border-top: 2px solid #d4af37;">
+                <span class="text-xs font-bold uppercase tracking-wider" style="color: #f3e5ab;">Grand Total</span>
+                <span class="text-lg font-extrabold font-mono" style="color: #d4af37;">${formatINR(total)}</span>
+              </div>
+              <div class="px-3.5 py-2 bg-white border-t border-slate-200 flex justify-between text-[11px]">
+                <span class="text-slate-600">Amount Paid: <strong class="font-mono text-slate-900">${formatINR(paid)}</strong></span>
+                <span class="${balanceDue > 0 ? 'text-amber-700 font-bold' : 'text-emerald-700 font-semibold'}">
+                  ${balanceDue > 0 ? `Due: ${formatINR(balanceDue)}` : 'Due: ₹0'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Footer & Authorized Signatory -->
+          <div class="mt-7 pt-4 border-t border-slate-200 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div class="text-[11px] text-slate-500 max-w-md">
+              <p class="font-medium text-slate-700">${escapeHTML(s.footerNote)}</p>
+              <p class="mt-0.5 text-[10px]">Computer-generated service invoice • Subject to local jurisdiction.</p>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="h-8 border-b border-slate-400 w-40 ml-auto mb-1"></div>
+              <div class="text-[11px] font-bold text-slate-800">${escapeHTML(s.signatory || 'Authorized Signatory')}</div>
+              <div class="text-[10px] text-slate-500">For ${escapeHTML(s.bizName)}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Generate clean PDF Blob & File using html2pdf.js
+    async function generateInvoicePDFBlob() {
+      if (!activeBillEntry) return null;
+      if (typeof html2pdf === 'undefined') {
+        showToast('PDF generator library is still loading. Please try again in a second.', 'error');
+        return null;
+      }
+
+      const element = document.getElementById('print-area');
+      const safeCustomer = (activeBillEntry.customerName || 'Customer').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const fileName = `Invoice_${activeBillEntry.billNo}_${safeCustomer}.pdf`;
+
+      const isThermal = currentPrintFormat === 'thermal-80';
+      const opt = {
+        margin: isThermal ? [4, 4, 4, 4] : [8, 8, 8, 8],
+        filename: fileName,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+          logging: false
+        },
+        jsPDF: {
+          unit: 'mm',
+          format: isThermal ? [80, 210] : 'a4',
+          orientation: 'portrait'
+        }
+      };
+
+      const pdfBlob = await html2pdf().set(opt).from(element).outputPdf('blob');
+      return { pdfBlob, fileName };
+    }
+
+    // Direct Download PDF Button Handler
+    async function downloadInvoicePDF() {
+      if (!activeBillEntry) return;
+      const btn = document.getElementById('btn-download-pdf');
+      const origHTML = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-gold-400"></i><span>Generating PDF...</span>`;
+
+      try {
+        const result = await generateInvoicePDFBlob();
+        if (!result) return;
+        const { pdfBlob, fileName } = result;
+        const url = URL.createObjectURL(pdfBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`Downloaded ${fileName}`);
+      } catch (err) {
+        console.error('PDF generation failed:', err);
+        showToast('Could not generate PDF. Please use Print -> Save as PDF.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHTML;
+      }
+    }
+
+    // Share PDF on WhatsApp Button Handler (Native File Share on Mobile + Smart Desktop Fallback)
+    async function shareInvoicePDFWhatsApp() {
+      if (!activeBillEntry) return;
+      const e = activeBillEntry;
+      const s = appState.settings;
+      const btn = document.getElementById('btn-share-whatsapp');
+      const origHTML = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Preparing PDF...</span>`;
+
+      try {
+        const result = await generateInvoicePDFBlob();
+        if (!result) return;
+        const { pdfBlob, fileName } = result;
+        const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+
+        const total = Number(e.grandTotal) || 0;
+        const paid = e.paymentStatus === 'Paid' ? total : (Number(e.amountPaid) || 0);
+        const balanceDue = Math.max(0, total - paid);
+
+        const waSummary = [
+          `*${s.bizName}* — Service Invoice`,
+          `Invoice No: *${e.billNo}* | Date: ${formatIndianDate(e.date)}`,
+          `Customer: ${e.customerName}`,
+          `Service: ${e.serviceType} (${e.brand})`,
+          e.tds ? `Water TDS: ${e.tds}` : '',
+          `Grand Total: *${formatINR(total)}*`,
+          `Status: *${e.paymentStatus}* (${e.paymentMode})`,
+          balanceDue > 0 ? `Balance Due: *${formatINR(balanceDue)}*` : '',
+          s.upiId ? `UPI ID: ${s.upiId}` : '',
+          `Please find your attached PDF invoice.`
+        ].filter(Boolean).join('\n');
+
+        // 1. Mobile / Supported Browsers: Share actual PDF file directly via Web Share API
+        if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+          await navigator.share({
+            files: [pdfFile],
+            title: `${s.bizName} - ${e.billNo}`,
+            text: waSummary
+          });
+          showToast('Shared PDF invoice!');
+          return;
+        }
+
+        // 2. Desktop Fallback: Download PDF automatically + open customer WhatsApp chat
+        const url = URL.createObjectURL(pdfBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        const cleanPhone = (e.customerPhone || '').replace(/\D/g, '');
+        const waPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+        const waUrl = waPhone
+          ? `https://wa.me/${waPhone}?text=${encodeURIComponent(waSummary)}`
+          : `https://wa.me/?text=${encodeURIComponent(waSummary)}`;
+
+        window.open(waUrl, '_blank', 'noopener');
+        showToast(`PDF downloaded (${fileName})! Attach it in the opened WhatsApp chat.`);
+      } catch (err) {
+        if (err && err.name !== 'AbortError') {
+          console.error('WhatsApp PDF share error:', err);
+          showToast('Unable to share PDF directly. Use Download PDF and send via WhatsApp.', 'error');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHTML;
+      }
+    }
+
+    // =========================================================================
+    // INITIALIZATION ON LOAD
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      updateHeaderBranding();
+      populateWorkEntryDropdowns();
+      switchTab('dashboard');
+    });
+  </script>
+</body>
+</html>
