@@ -4,15 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AquaLedger Gold — RO Service Accounting & POS Billing</title>
-
-  <!-- Progressive Web App (PWA) Manifest & Mobile App Icons -->
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-  <link rel="apple-touch-icon" href="./icon.svg" />
-  <meta name="theme-color" content="#d4af37" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="AquaLedger" />
   
   <!-- Google Fonts: Inter & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -385,12 +376,6 @@
 
         <!-- Right Quick Info, Subscription Expiry Badge & Logout -->
         <div class="flex items-center gap-2 sm:gap-3">
-          <!-- Install PWA App Button (Appears automatically when supported by browser) -->
-          <button id="btn-install-pwa" type="button" onclick="triggerPWAInstall()" class="hidden px-3 py-2 sm:py-2.5 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gold-300 border border-gold-400/35 text-xs font-semibold flex items-center gap-1.5 transition" title="Install as Mobile / Desktop App">
-            <i class="fa-solid fa-mobile-screen-button text-gold-400"></i>
-            <span class="hidden lg:inline">Install App</span>
-          </button>
-
           <!-- Trial / Subscription Expiry Pill -->
           <div id="header-expiry-badge" class="hidden md:flex flex-col items-end text-right px-3 py-1 rounded-xl bg-obsidian-950 border border-gold-400/25">
             <span id="header-expiry-date" class="text-[11px] font-mono font-bold text-gold-300">Exp: --/--/----</span>
@@ -3500,115 +3485,6 @@
       document.getElementById('app-shell').classList.add('hidden');
       document.getElementById('lock-screen').classList.add('hidden');
     });
-
-    // =========================================================================
-    // PROGRESSIVE WEB APP (PWA) SERVICE WORKER & INSTALL PROMPT
-    // =========================================================================
-    // PROGRESSIVE WEB APP (PWA) SERVICE WORKER, PNG ICON GENERATOR & INSTALL
-    // =========================================================================
-    let deferredInstallPrompt = null;
-
-    // Edge & Chrome require real PNG icons (192x192 & 512x512) to unlock the native "Install App" prompt.
-    // This generates crisp PNG icons automatically from canvas and attaches a dynamic manifest!
-    function setupDynamicPWAManifestWithPNG() {
-      try {
-        const makePngIcon = (size) => {
-          const canvas = document.createElement('canvas');
-          canvas.width = size;
-          canvas.height = size;
-          const ctx = canvas.getContext('2d');
-
-          // Obsidian background
-          const bg = ctx.createLinearGradient(0, 0, size, size);
-          bg.addColorStop(0, '#14161c');
-          bg.addColorStop(1, '#070709');
-          ctx.fillStyle = bg;
-          ctx.fillRect(0, 0, size, size);
-
-          // Gold border ring
-          ctx.strokeStyle = '#d4af37';
-          ctx.lineWidth = size * 0.03;
-          ctx.beginPath();
-          ctx.arc(size / 2, size / 2, size * 0.38, 0, Math.PI * 2);
-          ctx.stroke();
-
-          // Gold Monogram Text
-          ctx.fillStyle = '#f3e5ab';
-          ctx.font = `900 ${Math.round(size * 0.24)}px Inter, Arial, sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('RO', size / 2, size * 0.46);
-
-          ctx.fillStyle = '#d4af37';
-          ctx.font = `700 ${Math.round(size * 0.08)}px Inter, Arial, sans-serif`;
-          ctx.fillText('LEDGER', size / 2, size * 0.66);
-
-          return canvas.toDataURL('image/png');
-        };
-
-        const icon192 = makePngIcon(192);
-        const icon512 = makePngIcon(512);
-
-        const dynamicManifest = {
-          name: 'AquaLedger Gold — RO Service Accounting & POS Billing',
-          short_name: 'AquaLedger',
-          description: 'RO Water Purifier Service Accounting, Technician Daily Work Log & POS Billing.',
-          start_url: window.location.origin + window.location.pathname,
-          scope: window.location.origin + '/',
-          display: 'standalone',
-          background_color: '#0a0a0c',
-          theme_color: '#d4af37',
-          icons: [
-            { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
-            { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
-          ]
-        };
-
-        const blob = new Blob([JSON.stringify(dynamicManifest)], { type: 'application/manifest+json' });
-        const manifestURL = URL.createObjectURL(blob);
-        let linkEl = document.querySelector('link[rel="manifest"]');
-        if (!linkEl) {
-          linkEl = document.createElement('link');
-          linkEl.rel = 'manifest';
-          document.head.appendChild(linkEl);
-        }
-        linkEl.href = manifestURL;
-      } catch (err) {
-        console.warn('Dynamic PNG manifest fallback:', err);
-      }
-    }
-
-    setupDynamicPWAManifestWithPNG();
-
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch((err) => {
-          console.warn('Service Worker registration skipped:', err);
-        });
-      });
-    }
-
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredInstallPrompt = e;
-      const installBtn = document.getElementById('btn-install-pwa');
-      if (installBtn) installBtn.classList.remove('hidden');
-    });
-
-    async function triggerPWAInstall() {
-      if (!deferredInstallPrompt) {
-        showToast('In Microsoft Edge, click the 3 dots (⋯) → Apps → "Install this site as an app".');
-        return;
-      }
-      deferredInstallPrompt.prompt();
-      const { outcome } = await deferredInstallPrompt.userChoice;
-      if (outcome === 'accepted') {
-        showToast('AquaLedger Gold installed on your device!');
-      }
-      deferredInstallPrompt = null;
-      const installBtn = document.getElementById('btn-install-pwa');
-      if (installBtn) installBtn.classList.add('hidden');
-    }
   </script>
 </body>
 </html>
