@@ -4,6 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AquaLedger Gold — RO Service Accounting & POS Billing</title>
+
+  <!-- Progressive Web App (PWA) Manifest & Mobile App Icons -->
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <meta name="theme-color" content="#d4af37" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AquaLedger" />
   
   <!-- Google Fonts: Inter & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -165,7 +174,190 @@
 <body class="min-h-screen flex flex-col selection:bg-gold-400 selection:text-obsidian-950">
 
   <!-- Toast Notification Container -->
-  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toast-container" class="fixed top-4 right-4 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ===================================================================
+       AUTH PORTAL (LOGIN & SELF-REGISTRATION WITH 7-DAY FREE TRIAL)
+       =================================================================== -->
+  <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 bg-obsidian-950 relative overflow-hidden">
+    <!-- Subtle Gold Ambient Glow -->
+    <div class="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-gold-400/10 blur-3xl"></div>
+    <div class="pointer-events-none absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-gold-500/10 blur-3xl"></div>
+
+    <div class="luxury-card rounded-3xl max-w-xl w-full p-6 sm:p-8 border-gold-400/35 relative z-10 shadow-2xl">
+      <!-- Portal Header -->
+      <div class="text-center mb-6">
+        <div class="w-14 h-14 mx-auto rounded-2xl gold-gradient-bg flex items-center justify-center font-extrabold text-xl tracking-tighter shadow-lg shadow-gold-400/20 mb-3">
+          <i class="fa-solid fa-droplet text-obsidian-950 text-2xl"></i>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold gold-gradient-text tracking-tight">AquaLedger Gold</h1>
+        <p class="text-xs sm:text-sm text-gray-400 mt-1">RO Purifier Service Accounting, Technician Log & POS Billing</p>
+      </div>
+
+      <!-- Mode Switcher Tabs -->
+      <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-obsidian-950 border border-gray-800 mb-6">
+        <button type="button" id="auth-tab-login" onclick="switchAuthMode('login')" class="py-2.5 rounded-lg text-xs sm:text-sm font-bold gold-gradient-bg transition">
+          User / Admin Login
+        </button>
+        <button type="button" id="auth-tab-register" onclick="switchAuthMode('register')" class="py-2.5 rounded-lg text-xs sm:text-sm font-semibold text-gray-400 hover:text-white transition">
+          New Shop Registration (7 Days Free)
+        </button>
+      </div>
+
+      <!-- LOGIN FORM -->
+      <form id="login-form" onsubmit="handleUserLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-gray-300 mb-1.5">Login ID or Registered Email *</label>
+          <div class="relative">
+            <i class="fa-solid fa-user-shield absolute left-3.5 top-1/2 -translate-y-1/2 text-gold-400/70 text-xs"></i>
+            <input id="login-identifier" type="text" required placeholder="e.g., RO-1001 or yourname@gmail.com" class="luxury-input w-full pl-9 pr-3.5 py-3 rounded-xl text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-300 mb-1.5">Password *</label>
+          <div class="relative">
+            <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-gold-400/70 text-xs"></i>
+            <input id="login-password" type="password" required placeholder="Enter your password" class="luxury-input w-full pl-9 pr-3.5 py-3 rounded-xl text-sm" />
+          </div>
+        </div>
+
+        <button type="submit" class="w-full py-3.5 px-4 rounded-xl gold-gradient-bg font-bold text-sm shadow-lg shadow-gold-400/20 flex items-center justify-center gap-2 transition transform active:scale-95">
+          <i class="fa-solid fa-right-to-bracket"></i>
+          <span>Sign In to Workspace</span>
+        </button>
+
+        <div class="p-3 rounded-xl bg-obsidian-950/90 border border-gold-400/15 text-[11px] text-gray-400 flex items-center justify-between">
+          <span>New RO service shop? Register free for 7 days.</span>
+          <button type="button" onclick="switchAuthMode('register')" class="text-gold-300 font-semibold hover:underline">Create Account →</button>
+        </div>
+      </form>
+
+      <!-- SELF-REGISTRATION FORM -->
+      <form id="register-form" onsubmit="handleUserRegister(event)" class="hidden space-y-3.5">
+        <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-300 flex items-center gap-2.5">
+          <i class="fa-solid fa-gift text-emerald-400 text-base"></i>
+          <span><strong>7-Day Free Trial Included!</strong> Auto-generates your unique Login ID & invoice profile.</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-medium text-gray-300 mb-1">Business / Shop Name *</label>
+            <input id="reg-biz-name" type="text" required placeholder="e.g., Sri Meenakshi RO Care" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-300 mb-1">Tagline / Specialty</label>
+            <input id="reg-tagline" type="text" placeholder="RO Sales, Spares & Service" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-300 mb-1">Email ID (Login Email) *</label>
+            <input id="reg-email" type="email" required placeholder="shopname@gmail.com" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-300 mb-1">Shop Mobile Number (+91) *</label>
+            <input id="reg-phone" type="tel" required placeholder="98421 54321" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-300 mb-1">Create Password *</label>
+            <input id="reg-password" type="password" required minlength="4" placeholder="Min 4 characters" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-300 mb-1">UPI ID (Optional)</label>
+            <input id="reg-upi" type="text" placeholder="yourshop@okicici" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-medium text-gray-300 mb-1">Shop Address (Appears on Bills) *</label>
+            <input id="reg-address" type="text" required placeholder="e.g., 42, Anna Nagar, Madurai - 625020" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+          </div>
+        </div>
+
+        <button type="submit" class="w-full py-3.5 px-4 rounded-xl gold-gradient-bg font-bold text-sm shadow-lg shadow-gold-400/20 flex items-center justify-center gap-2 transition transform active:scale-95 mt-2">
+          <i class="fa-solid fa-user-plus"></i>
+          <span>Register & Start 7-Day Free Trial</span>
+        </button>
+      </form>
+
+      <!-- Auto-Generated ID Confirmation Banner (Shown immediately after signup) -->
+      <div id="reg-success-box" class="hidden space-y-4 text-center py-2">
+        <div class="w-14 h-14 mx-auto rounded-full bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 text-2xl">
+          <i class="fa-solid fa-circle-check"></i>
+        </div>
+        <div>
+          <h3 class="text-lg font-bold text-white">Account Created Successfully!</h3>
+          <p class="text-xs text-gray-400 mt-1">Save your auto-generated Login ID below for future sign-ins:</p>
+        </div>
+        <div class="p-4 rounded-2xl bg-obsidian-950 border border-gold-400/40 space-y-2 text-left">
+          <div class="flex justify-between text-xs">
+            <span class="text-gray-400">Auto-Generated Login ID:</span>
+            <span id="created-user-id" class="font-mono font-extrabold text-gold-300 text-sm">RO-1001</span>
+          </div>
+          <div class="flex justify-between text-xs">
+            <span class="text-gray-400">Registered Email:</span>
+            <span id="created-user-email" class="font-mono text-white">user@gmail.com</span>
+          </div>
+          <div class="flex justify-between text-xs">
+            <span class="text-gray-400">Free Trial Valid Until:</span>
+            <span id="created-user-expiry" class="font-mono font-bold text-emerald-400">13/12/2026 (7 Days)</span>
+          </div>
+        </div>
+        <button type="button" onclick="enterWorkspaceAfterSignup()" class="w-full py-3 px-4 rounded-xl gold-gradient-bg font-bold text-sm">
+          Enter My Accounting Dashboard →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       TRIAL EXPIRED / ACCOUNT LOCKED OVERLAY
+       =================================================================== -->
+  <div id="lock-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-obsidian-950 relative">
+    <div class="luxury-card rounded-3xl max-w-lg w-full p-6 sm:p-8 border-rose-500/40 text-center space-y-5 shadow-2xl">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-rose-500/15 border border-rose-500/40 flex items-center justify-center text-rose-400 text-3xl">
+        <i class="fa-solid fa-lock"></i>
+      </div>
+      <div>
+        <span class="px-3 py-1 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-300 text-[11px] font-bold uppercase tracking-wider">
+          Subscription Expired • Site Locked
+        </span>
+        <h2 class="text-2xl font-extrabold text-white mt-3">Your 7-Day Free Trial Has Ended</h2>
+        <p class="text-xs sm:text-sm text-gray-400 mt-1.5">
+          All your invoices, customer records, and ledger entries are safely preserved. Contact the Administrator to renew and unlock your workspace.
+        </p>
+      </div>
+
+      <div class="p-4 rounded-2xl bg-obsidian-950 border border-gray-800 text-left space-y-2 text-xs">
+        <div class="flex justify-between">
+          <span class="text-gray-400">Shop Name:</span>
+          <span id="lock-shop-name" class="font-bold text-white">-</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-gray-400">User Login ID:</span>
+          <span id="lock-user-id" class="font-mono font-bold text-gold-300">-</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-gray-400">Registered Email:</span>
+          <span id="lock-user-email" class="font-mono text-gray-200">-</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-gray-400">Expired On:</span>
+          <span id="lock-expiry-date" class="font-mono font-bold text-rose-400">-</span>
+        </div>
+      </div>
+
+      <div class="p-3.5 rounded-xl bg-gold-400/10 border border-gold-400/30 text-xs text-gold-200">
+        <div class="font-bold mb-1"><i class="fa-solid fa-headset mr-1"></i> Contact Administrator for Renewal</div>
+        <div class="font-mono">Admin Email: dharunlogeshmdu@gmail.com</div>
+      </div>
+
+      <button type="button" onclick="logoutUser()" class="w-full py-3 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gray-200 border border-gray-700 text-xs sm:text-sm font-semibold transition">
+        <i class="fa-solid fa-arrow-left mr-1.5"></i> Back to Login Screen
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       MAIN AUTHENTICATED APP SHELL
+       =================================================================== -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col">
 
   <!-- Top Navigation Header -->
   <header class="sticky top-0 z-30 bg-obsidian-900/95 backdrop-blur-md border-b border-gold-400/20">
@@ -178,30 +370,50 @@
           </div>
           <div>
             <div class="flex items-center gap-2">
-              <h1 id="header-biz-name" class="text-base sm:text-xl font-bold tracking-tight gold-gradient-text truncate max-w-[190px] sm:max-w-xs">
+              <h1 id="header-biz-name" class="text-base sm:text-xl font-bold tracking-tight gold-gradient-text truncate max-w-[160px] sm:max-w-xs">
                 AquaPure RO Care
               </h1>
-              <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-gold-400/10 text-gold-300 border border-gold-400/30">
-                POS & Ledger
+              <span id="header-user-id-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-gold-400/10 text-gold-300 border border-gold-400/30">
+                ID: RO-1001
               </span>
             </div>
-            <p id="header-biz-tagline" class="text-xs text-gray-400 truncate max-w-[200px] sm:max-w-sm">
+            <p id="header-biz-tagline" class="text-xs text-gray-400 truncate max-w-[180px] sm:max-w-sm">
               RO Sales, Spares & Technician Service • Madurai
             </p>
           </div>
         </div>
 
-        <!-- Right Quick Info & Mobile Menu Trigger -->
-        <div class="flex items-center gap-2 sm:gap-4">
-          <div class="hidden lg:flex flex-col items-end text-right mr-2">
-            <span class="text-xs text-gray-400">Today's Date</span>
-            <span id="header-today-date" class="text-sm font-mono font-semibold text-gold-200">06/12/2026</span>
+        <!-- Right Quick Info, Subscription Expiry Badge & Logout -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <!-- Install PWA App Button (Appears automatically when supported by browser) -->
+          <button id="btn-install-pwa" type="button" onclick="triggerPWAInstall()" class="hidden px-3 py-2 sm:py-2.5 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gold-300 border border-gold-400/35 text-xs font-semibold flex items-center gap-1.5 transition" title="Install as Mobile / Desktop App">
+            <i class="fa-solid fa-mobile-screen-button text-gold-400"></i>
+            <span class="hidden lg:inline">Install App</span>
+          </button>
+
+          <!-- Trial / Subscription Expiry Pill -->
+          <div id="header-expiry-badge" class="hidden md:flex flex-col items-end text-right px-3 py-1 rounded-xl bg-obsidian-950 border border-gold-400/25">
+            <span id="header-expiry-date" class="text-[11px] font-mono font-bold text-gold-300">Exp: --/--/----</span>
+            <span id="header-remaining-days" class="text-[10px] font-semibold text-emerald-400">7 days left</span>
           </div>
-          <button onclick="switchTab('work-entry')" class="gold-gradient-bg px-3.5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-md shadow-gold-400/15 transition transform active:scale-95">
+
+          <button id="btn-new-work-top" onclick="switchTab('work-entry')" class="gold-gradient-bg px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl font-semibold text-xs sm:text-sm flex items-center gap-1.5 shadow-md shadow-gold-400/15 transition transform active:scale-95">
             <i class="fa-solid fa-plus"></i>
-            <span>New Work / Bill</span>
+            <span class="hidden sm:inline">New Work / Bill</span>
+            <span class="sm:hidden">New Bill</span>
+          </button>
+
+          <button onclick="logoutUser()" title="Logout" class="px-3 py-2 sm:py-2.5 rounded-xl bg-obsidian-750 hover:bg-rose-500/20 text-gray-300 hover:text-rose-300 border border-gray-700 hover:border-rose-500/30 text-xs font-semibold flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-right-from-bracket"></i>
+            <span class="hidden md:inline">Logout</span>
           </button>
         </div>
+      </div>
+
+      <!-- Mobile Expiry Strip -->
+      <div id="mobile-expiry-strip" class="md:hidden flex items-center justify-between px-3 py-1.5 mb-2 rounded-lg bg-obsidian-950 border border-gold-400/20 text-[11px]">
+        <span id="mobile-user-id-text" class="font-mono text-gold-300 font-semibold">ID: RO-1001</span>
+        <span id="mobile-expiry-text" class="font-mono text-emerald-400 font-semibold">Exp: --/--/---- (7d left)</span>
       </div>
 
       <!-- Navigation Tabs -->
@@ -225,6 +437,12 @@
         <button data-tab="settings" onclick="switchTab('settings')" class="nav-tab flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition">
           <i class="fa-solid fa-sliders"></i>
           <span>Shop & Technicians</span>
+          <span id="nav-pending-badge" class="hidden px-1.5 py-0.2 rounded-full bg-amber-500 text-obsidian-950 text-[10px] font-extrabold">1</span>
+        </button>
+        <button id="nav-tab-admin" data-tab="admin" onclick="switchTab('admin')" class="nav-tab hidden flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition border border-gold-400/40 text-gold-300">
+          <i class="fa-solid fa-crown text-gold-400"></i>
+          <span>Super Admin Panel</span>
+          <span id="admin-req-count-badge" class="hidden px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold">0</span>
         </button>
       </nav>
     </div>
@@ -769,11 +987,31 @@
     <section id="tab-settings" class="tab-panel hidden space-y-6">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
-        <!-- Shop / Business Profile -->
+        <!-- Shop / Business Profile (Requires Super Admin Approval for Users) -->
         <div class="lg:col-span-7">
           <div class="luxury-card rounded-2xl p-5 sm:p-6">
-            <h2 class="text-lg font-bold gold-gradient-text mb-1">Business & Invoice Header Settings</h2>
-            <p class="text-xs text-gray-400 mb-5">Appears on all printed thermal receipts, A4 invoices, and WhatsApp bills</p>
+            <div class="flex flex-wrap items-start justify-between gap-2 mb-1">
+              <h2 class="text-lg font-bold gold-gradient-text">Business & Invoice Header Settings</h2>
+              <span id="settings-lock-pill" class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-semibold">
+                <i class="fa-solid fa-shield-halved mr-1"></i> Admin Approval Required for Edits
+              </span>
+            </div>
+            <p class="text-xs text-gray-400 mb-4">Appears on all printed thermal receipts, A4 invoices, and WhatsApp bills</p>
+
+            <!-- Pending Change Request Banner (Shown when user has submitted an edit request awaiting Admin approval) -->
+            <div id="pending-change-banner" class="hidden mb-5 p-4 rounded-xl bg-amber-500/10 border border-amber-500/35 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                  <i class="fa-solid fa-hourglass-half"></i>
+                  <span>Pending Admin Approval Request</span>
+                </span>
+                <span id="pending-req-date" class="text-[11px] font-mono text-gray-400">Submitted today</span>
+              </div>
+              <p class="text-xs text-gray-300">
+                Your requested changes are awaiting approval from Administrator (<span class="font-mono text-gold-300">dharunlogeshmdu@gmail.com</span>). Your current approved details remain active on invoices until approved.
+              </p>
+              <div id="pending-req-diff" class="text-[11px] font-mono text-amber-200 bg-obsidian-950/80 p-2.5 rounded-lg border border-amber-500/20"></div>
+            </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -810,10 +1048,10 @@
               </div>
             </div>
 
-            <div class="mt-5 flex items-center justify-between pt-4 border-t border-gold-400/15">
-              <span class="text-xs text-gray-400">Monogram logo updates automatically from Business Name</span>
-              <button onclick="saveShopSettings()" class="px-5 py-2.5 rounded-xl gold-gradient-bg font-bold text-sm transition">
-                Save Business Settings
+            <div class="mt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-gold-400/15">
+              <span id="settings-helper-note" class="text-xs text-gray-400">Any change will be sent to Admin for verification & approval.</span>
+              <button id="btn-save-settings" onclick="saveShopSettings()" class="px-5 py-2.5 rounded-xl gold-gradient-bg font-bold text-sm transition whitespace-nowrap">
+                Request Admin Approval
               </button>
             </div>
           </div>
@@ -859,7 +1097,96 @@
       </div>
     </section>
 
+    <!-- ===================================================================
+         TAB 6: SUPER ADMIN CONTROL CENTER (dharunlogeshmdu@gmail.com)
+         =================================================================== -->
+    <section id="tab-admin" class="tab-panel hidden space-y-6">
+      <!-- Admin Top Overview Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="luxury-card rounded-2xl p-4 sm:p-5">
+          <div class="text-xs uppercase tracking-wider text-gray-400 mb-1">Total Registered Users</div>
+          <div id="admin-kpi-total-users" class="text-2xl font-extrabold font-mono text-white">0</div>
+          <p class="text-xs text-gray-400 mt-1">All RO service shops</p>
+        </div>
+        <div class="luxury-card rounded-2xl p-4 sm:p-5">
+          <div class="text-xs uppercase tracking-wider text-gray-400 mb-1">Active / Trial Accounts</div>
+          <div id="admin-kpi-active-users" class="text-2xl font-extrabold font-mono text-emerald-400">0</div>
+          <p class="text-xs text-gray-400 mt-1">Unexpired access</p>
+        </div>
+        <div class="luxury-card rounded-2xl p-4 sm:p-5">
+          <div class="text-xs uppercase tracking-wider text-gray-400 mb-1">Expired / Locked Accounts</div>
+          <div id="admin-kpi-locked-users" class="text-2xl font-extrabold font-mono text-rose-400">0</div>
+          <p class="text-xs text-gray-400 mt-1">Awaiting renewal</p>
+        </div>
+        <div class="luxury-card rounded-2xl p-4 sm:p-5 border-amber-500/35">
+          <div class="text-xs uppercase tracking-wider text-amber-300 mb-1">Pending Setting Approvals</div>
+          <div id="admin-kpi-pending-approvals" class="text-2xl font-extrabold font-mono text-amber-400">0</div>
+          <p class="text-xs text-gray-400 mt-1">Shop profile change requests</p>
+        </div>
+      </div>
+
+      <!-- Pending Setting Change Approvals Queue -->
+      <div class="luxury-card rounded-2xl p-5 sm:p-6 border-amber-500/30">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-amber-300 flex items-center gap-2">
+              <i class="fa-solid fa-user-check"></i>
+              <span>Pending Business & Invoice Setting Change Requests</span>
+            </h2>
+            <p class="text-xs text-gray-400">Users cannot modify their Shop Name, Mobile, Address, or Header details until you approve below</p>
+          </div>
+        </div>
+
+        <div id="admin-approvals-list" class="space-y-3">
+          <!-- Populated dynamically -->
+        </div>
+        <div id="admin-approvals-empty" class="py-8 text-center text-xs text-gray-400 bg-obsidian-950/60 rounded-xl border border-dashed border-gray-800">
+          <i class="fa-solid fa-check-double text-emerald-400 text-xl mb-1.5"></i>
+          <p>No pending setting change requests from users right now.</p>
+        </div>
+      </div>
+
+      <!-- All Registered Users & Subscription Manager -->
+      <div class="luxury-card rounded-2xl p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-users-gear text-gold-400"></i>
+              <span>Registered Users, Trial Expiry & Lock Control</span>
+            </h2>
+            <p class="text-xs text-gray-400">Edit any user's exact expiry date, extend days, lock/unlock accounts, or undo recent changes</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-admin-undo" type="button" onclick="undoLastAdminAction()" disabled class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 disabled:opacity-40 disabled:cursor-not-allowed text-amber-300 border border-amber-500/35 text-xs font-semibold flex items-center gap-1.5 transition" title="Undo last Admin change">
+              <i class="fa-solid fa-rotate-left"></i>
+              <span id="btn-admin-undo-label">Undo Last Change</span>
+            </button>
+            <input id="admin-user-search" type="text" oninput="renderAdminPanel()" placeholder="Search ID, Shop, Email, Phone..." class="luxury-input px-3.5 py-2 rounded-xl text-xs sm:text-sm w-full sm:w-64" />
+          </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-gold-400/15">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-obsidian-950/90 border-b border-gold-400/20 text-[11px] uppercase tracking-wider text-gold-300">
+                <th class="py-3 px-3.5">User ID & Password</th>
+                <th class="py-3 px-3.5">Shop & Contact</th>
+                <th class="py-3 px-3.5">Created Date</th>
+                <th class="py-3 px-3.5">Expiry & Remaining</th>
+                <th class="py-3 px-3.5 text-center">Status</th>
+                <th class="py-3 px-3.5 text-right">Admin Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-users-table-body" class="divide-y divide-gray-800/80 text-xs sm:text-sm">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
   </main>
+  </div> <!-- End #app-shell -->
 
   <!-- ===================================================================
        BILL / RECEIPT PREVIEW & PRINT MODAL
@@ -908,13 +1235,18 @@
   </div>
 
   <!-- ===================================================================
-       APPLICATION JAVASCRIPT (State, Calculations, Persistence, Print)
+       APPLICATION JAVASCRIPT (Auth, Multi-Tenant SaaS, Trial Lock, Admin)
        =================================================================== -->
   <script>
-    const STORAGE_KEY = 'aqualedger_ro_pos_v1';
+    const ACCOUNTS_KEY = 'aqualedger_accounts_v2';
+    const SESSION_KEY = 'aqualedger_session_v2';
+    const LEGACY_STORAGE_KEY = 'aqualedger_ro_pos_v1';
 
-    // Default initial state tailored for Madurai, Tamil Nadu
-    function getDefaultState() {
+    const SUPER_ADMIN_EMAIL = 'dharunlogeshmdu@gmail.com';
+    const SUPER_ADMIN_PASS = '2525';
+
+    // Default workspace data generator for each registered user
+    function createInitialWorkspaceData(profile) {
       const todayISO = getTodayISO();
       const yesterdayISO = getOffsetDateISO(-1);
       const twoDaysAgoISO = getOffsetDateISO(-2);
@@ -922,19 +1254,18 @@
 
       return {
         settings: {
-          bizName: 'AquaPure RO Care & Services',
-          tagline: 'RO Sales, Spares & Water Engineering • Madurai',
-          phone: '+91 63856 00986',
-          upiId: 'aquapurerocare@okicici',
+          bizName: profile.bizName || 'AquaPure RO Care & Services',
+          tagline: profile.tagline || 'RO Sales, Spares & Water Engineering',
+          phone: profile.phone || '+91 98421 00000',
+          upiId: profile.upiId || '',
           gstin: '',
           signatory: 'Authorized Signatory',
-          address: '42, 80 Feet Road, Anna Nagar, Madurai - 625020',
+          address: profile.address || 'Madurai, Tamil Nadu',
           footerNote: 'Thank you for trusting us with your family’s pure drinking water! 6 Months Warranty on RO Membrane.'
         },
         technicians: [
           { id: 't1', name: 'Karthik M', phone: '98421 44110' },
-          { id: 't2', name: 'Senthil Kumar', phone: '97894 65230' },
-          { id: 't3', name: 'Vignesh R', phone: '90432 88192' }
+          { id: 't2', name: 'Senthil Kumar', phone: '97894 65230' }
         ],
         catalog: [
           { id: 'c1', name: 'Spun Sediment Filter 10"', category: 'Filter', cost: 90, price: 250 },
@@ -952,81 +1283,29 @@
         ],
         entries: [
           {
-            id: 'e1003',
-            billNo: 'INV-2026-1003',
+            id: 'e1001',
+            billNo: 'INV-2026-1001',
             date: todayISO,
             nextDueDate: sixMonthsISO,
             customerName: 'Sundararajan K',
             customerPhone: '98421 77412',
-            area: 'KK Nagar, Madurai',
+            area: 'KK Nagar',
             brand: 'Kent Grand+ RO+UV',
-            serviceType: 'RO Membrane Change',
-            tds: '740 ppm → 46 ppm',
+            serviceType: 'General Service & TDS Check',
+            tds: '680 ppm → 46 ppm',
             technician: 'Karthik M',
             parts: [
-              { name: 'RO Membrane 80 GPD (High TDS)', hsn: '8421', qty: 1, rate: 1450 },
               { name: 'Spun Sediment Filter 10"', hsn: '8421', qty: 1, rate: 250 }
             ],
             laborCharge: 250,
-            discount: 50,
-            gstRate: 0,
-            gstAmount: 0,
-            grandTotal: 1900,
-            paymentStatus: 'Paid',
-            paymentMode: 'UPI / GPay',
-            amountPaid: 1900,
-            notes: 'Flushed membrane for 15 mins; TDS calibrated to 46 ppm.'
-          },
-          {
-            id: 'e1002',
-            billNo: 'INV-2026-1002',
-            date: todayISO,
-            nextDueDate: sixMonthsISO,
-            customerName: 'Dr. Priyaadarshini',
-            customerPhone: '94431 20984',
-            area: 'Anna Nagar, Madurai',
-            brand: 'Aquaguard Aura RO+UV',
-            serviceType: 'Filter Kit Replacement',
-            tds: '590 ppm → 38 ppm',
-            technician: 'Senthil Kumar',
-            parts: [
-              { name: 'Complete 4-Filter Service Kit', hsn: '8421', qty: 1, rate: 1150 }
-            ],
-            laborCharge: 200,
             discount: 0,
             gstRate: 0,
             gstAmount: 0,
-            grandTotal: 1350,
-            paymentStatus: 'Pending',
-            paymentMode: 'Cash',
-            amountPaid: 0,
-            notes: 'Customer requested payment via GPay by evening.'
-          },
-          {
-            id: 'e1001',
-            billNo: 'INV-2026-1001',
-            date: yesterdayISO,
-            nextDueDate: sixMonthsISO,
-            customerName: 'Hotel Saravana Bhavan Staff Qtrs',
-            customerPhone: '98940 31120',
-            area: 'Tallakulam, Madurai',
-            brand: 'Commercial 25/50 LPH RO Plant',
-            serviceType: 'Booster Pump / SMPS Repair',
-            tds: '820 ppm → 55 ppm',
-            technician: 'Vignesh R',
-            parts: [
-              { name: '24V DC Booster Pump (100 GPD)', hsn: '8413', qty: 1, rate: 1950 },
-              { name: 'Solenoid Valve (SV) 24V', hsn: '8481', qty: 1, rate: 350 }
-            ],
-            laborCharge: 350,
-            discount: 150,
-            gstRate: 0,
-            gstAmount: 0,
-            grandTotal: 2500,
+            grandTotal: 500,
             paymentStatus: 'Paid',
-            paymentMode: 'Cash',
-            amountPaid: 2500,
-            notes: 'Pressure restored to 85 PSI.'
+            paymentMode: 'UPI / GPay',
+            amountPaid: 500,
+            notes: 'Sample initial entry — edit or delete anytime.'
           }
         ],
         expenses: [
@@ -1034,27 +1313,368 @@
             id: 'x1',
             date: todayISO,
             category: 'Petrol / Travel Allowance',
-            description: 'Daily field petrol allowance - Karthik & Senthil',
+            description: 'Daily field petrol allowance',
             mode: 'Cash',
-            amount: 350
-          },
-          {
-            id: 'x2',
-            date: twoDaysAgoISO,
-            category: 'Wholesale Spare Parts Purchase',
-            description: 'Restocked 5x 80GPD Membranes & Spun Filters',
-            mode: 'UPI / GPay',
-            amount: 2450
+            amount: 200
           }
         ],
-        nextBillSeq: 1004
+        nextBillSeq: 1002
       };
     }
 
-    let appState = loadState();
+    // Master Accounts Directory (Users + Pending Setting Requests)
+    function loadAccountsStore() {
+      try {
+        const raw = localStorage.getItem(ACCOUNTS_KEY);
+        if (raw) {
+          return JSON.parse(raw);
+        }
+      } catch (e) {
+        console.error('Failed loading accounts store:', e);
+      }
+
+      // Initialize default accounts store (and migrate legacy data if present)
+      const now = Date.now();
+      const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+      const defaultAdminWorkspace = createInitialWorkspaceData({
+        bizName: 'AquaPure RO Care (Admin)',
+        tagline: 'Master RO Service & Accounting • Madurai',
+        phone: '+91 63856 00986',
+        upiId: 'aquapurerocare@okicici',
+        address: '42, 80 Feet Road, Anna Nagar, Madurai - 625020'
+      });
+
+      // Migrate legacy data into Admin workspace if user already entered bills before auth update
+      try {
+        const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (legacyRaw) {
+          const legacyParsed = JSON.parse(legacyRaw);
+          if (legacyParsed && legacyParsed.entries) {
+            Object.assign(defaultAdminWorkspace, legacyParsed);
+          }
+        }
+      } catch (e) {}
+
+      const initialStore = {
+        nextUserSeq: 1002,
+        users: [
+          {
+            id: 'ADMIN-01',
+            role: 'admin',
+            email: SUPER_ADMIN_EMAIL,
+            password: SUPER_ADMIN_PASS,
+            bizName: 'AquaPure RO Care (Admin)',
+            phone: '+91 63856 00986',
+            createdAt: now,
+            expiresAt: now + (3650 * 24 * 60 * 60 * 1000),
+            manualLocked: false,
+            pendingSettingsRequest: null
+          },
+          {
+            id: 'RO-1001',
+            role: 'user',
+            email: 'demo.ro@gmail.com',
+            password: '1234',
+            bizName: 'Madurai Pure Water Tech',
+            phone: '98421 55110',
+            createdAt: now,
+            expiresAt: now + sevenDaysMs,
+            manualLocked: false,
+            pendingSettingsRequest: null
+          }
+        ],
+        pendingRequests: []
+      };
+
+      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(initialStore));
+      localStorage.setItem('aqualedger_ws_ADMIN-01', JSON.stringify(defaultAdminWorkspace));
+      localStorage.setItem('aqualedger_ws_RO-1001', JSON.stringify(createInitialWorkspaceData({
+        bizName: 'Madurai Pure Water Tech',
+        tagline: 'RO Sales, Spares & Service • Madurai',
+        phone: '98421 55110',
+        upiId: 'maduraipure@okicici',
+        address: '18, Bypass Road, Madurai - 625016'
+      })));
+
+      return initialStore;
+    }
+
+    let accountsStore = loadAccountsStore();
+    let currentUser = null;
+    let appState = null;
     let currentLineItems = [];
     let currentPrintFormat = 'a4-invoice';
     let activeBillEntry = null;
+    let newlyCreatedUserId = null;
+    let adminUndoHistory = [];
+
+    function pushAdminUndoSnapshot(actionLabel, affectedUserId = null) {
+      let wsSnapshot = null;
+      if (affectedUserId) {
+        wsSnapshot = {
+          userId: affectedUserId,
+          raw: localStorage.getItem(getWorkspaceStorageKey(affectedUserId))
+        };
+      }
+      adminUndoHistory.push({
+        label: actionLabel,
+        accountsSnapshot: JSON.stringify(accountsStore),
+        wsSnapshot
+      });
+      if (adminUndoHistory.length > 20) {
+        adminUndoHistory.shift();
+      }
+      updateAdminUndoButton();
+    }
+
+    function updateAdminUndoButton() {
+      const btn = document.getElementById('btn-admin-undo');
+      const lbl = document.getElementById('btn-admin-undo-label');
+      if (!btn || !lbl) return;
+      if (adminUndoHistory.length === 0) {
+        btn.disabled = true;
+        lbl.textContent = 'Undo Last Change';
+      } else {
+        btn.disabled = false;
+        const last = adminUndoHistory[adminUndoHistory.length - 1];
+        lbl.textContent = `Undo: ${last.label}`;
+      }
+    }
+
+    function undoLastAdminAction() {
+      if (adminUndoHistory.length === 0) {
+        showToast('Nothing to undo.', 'error');
+        return;
+      }
+      const snapshot = adminUndoHistory.pop();
+      accountsStore = JSON.parse(snapshot.accountsSnapshot);
+      saveAccountsStore();
+
+      if (snapshot.wsSnapshot && snapshot.wsSnapshot.userId) {
+        if (snapshot.wsSnapshot.raw !== null) {
+          localStorage.setItem(getWorkspaceStorageKey(snapshot.wsSnapshot.userId), snapshot.wsSnapshot.raw);
+        } else {
+          localStorage.removeItem(getWorkspaceStorageKey(snapshot.wsSnapshot.userId));
+        }
+      }
+
+      updateAdminUndoButton();
+      renderAdminPanel();
+      showToast(`Reverted: ${snapshot.label}`);
+    }
+
+    function saveAccountsStore() {
+      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accountsStore));
+    }
+
+    function getWorkspaceStorageKey(userId) {
+      return `aqualedger_ws_${userId}`;
+    }
+
+    function loadUserWorkspace(user) {
+      try {
+        const raw = localStorage.getItem(getWorkspaceStorageKey(user.id));
+        if (raw) {
+          return JSON.parse(raw);
+        }
+      } catch (e) {}
+      const fresh = createInitialWorkspaceData({
+        bizName: user.bizName,
+        phone: user.phone
+      });
+      localStorage.setItem(getWorkspaceStorageKey(user.id), JSON.stringify(fresh));
+      return fresh;
+    }
+
+    function saveState() {
+      if (!currentUser || !appState) return;
+      try {
+        localStorage.setItem(getWorkspaceStorageKey(currentUser.id), JSON.stringify(appState));
+      } catch (e) {
+        showToast('Warning: Could not save to browser storage.', 'error');
+      }
+    }
+
+    // Calculate Remaining Days & Expiry Status
+    function getSubscriptionStatus(user) {
+      if (user.role === 'admin') {
+        return { isLocked: false, remainingDays: 9999, expiryDateStr: 'Lifetime Admin' };
+      }
+      const now = Date.now();
+      const diffMs = user.expiresAt - now;
+      const remainingDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+      const expDateObj = new Date(user.expiresAt);
+      const y = expDateObj.getFullYear();
+      const m = String(expDateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(expDateObj.getDate()).padStart(2, '0');
+      const expiryDateStr = `${d}/${m}/${y}`;
+      const isLocked = Boolean(user.manualLocked) || diffMs <= 0;
+      return { isLocked, remainingDays: Math.max(0, remainingDays), expiryDateStr };
+    }
+
+    // =========================================================================
+    // AUTHENTICATION: LOGIN, SELF-REGISTRATION & LOCK ENFORCEMENT
+    // =========================================================================
+    function switchAuthMode(mode) {
+      const loginForm = document.getElementById('login-form');
+      const regForm = document.getElementById('register-form');
+      const successBox = document.getElementById('reg-success-box');
+      const tabLogin = document.getElementById('auth-tab-login');
+      const tabReg = document.getElementById('auth-tab-register');
+
+      successBox.classList.add('hidden');
+      if (mode === 'login') {
+        loginForm.classList.remove('hidden');
+        regForm.classList.add('hidden');
+        tabLogin.className = 'py-2.5 rounded-lg text-xs sm:text-sm font-bold gold-gradient-bg transition';
+        tabReg.className = 'py-2.5 rounded-lg text-xs sm:text-sm font-semibold text-gray-400 hover:text-white transition';
+      } else {
+        loginForm.classList.add('hidden');
+        regForm.classList.remove('hidden');
+        tabReg.className = 'py-2.5 rounded-lg text-xs sm:text-sm font-bold gold-gradient-bg transition';
+        tabLogin.className = 'py-2.5 rounded-lg text-xs sm:text-sm font-semibold text-gray-400 hover:text-white transition';
+      }
+    }
+
+    function handleUserLogin(event) {
+      event.preventDefault();
+      accountsStore = loadAccountsStore();
+      const identifier = document.getElementById('login-identifier').value.trim().toLowerCase();
+      const password = document.getElementById('login-password').value;
+
+      const matchedUser = accountsStore.users.find(u =>
+        (u.id.toLowerCase() === identifier || u.email.toLowerCase() === identifier) &&
+        u.password === password
+      );
+
+      if (!matchedUser) {
+        showToast('Invalid Login ID / Email or Password.', 'error');
+        return;
+      }
+
+      localStorage.setItem(SESSION_KEY, matchedUser.id);
+      initializeAuthenticatedUser(matchedUser);
+    }
+
+    function handleUserRegister(event) {
+      event.preventDefault();
+      accountsStore = loadAccountsStore();
+
+      const bizName = document.getElementById('reg-biz-name').value.trim();
+      const tagline = document.getElementById('reg-tagline').value.trim() || 'RO Sales, Spares & Water Engineering';
+      const email = document.getElementById('reg-email').value.trim().toLowerCase();
+      const phone = document.getElementById('reg-phone').value.trim();
+      const password = document.getElementById('reg-password').value;
+      const upiId = document.getElementById('reg-upi').value.trim();
+      const address = document.getElementById('reg-address').value.trim();
+
+      if (!bizName || !email || !phone || !password || !address) {
+        showToast('Please fill all required registration details.', 'error');
+        return;
+      }
+
+      if (accountsStore.users.some(u => u.email.toLowerCase() === email)) {
+        showToast('This Email ID is already registered. Please log in.', 'error');
+        return;
+      }
+
+      const newUserId = `RO-${accountsStore.nextUserSeq++}`;
+      const now = Date.now();
+      const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+
+      const newUser = {
+        id: newUserId,
+        role: 'user',
+        email,
+        password,
+        bizName,
+        phone,
+        createdAt: now,
+        expiresAt: now + sevenDaysMs,
+        manualLocked: false,
+        pendingSettingsRequest: null
+      };
+
+      accountsStore.users.push(newUser);
+      saveAccountsStore();
+
+      // Create user's dedicated workspace pre-populated with their registration details
+      const workspaceData = createInitialWorkspaceData({
+        bizName,
+        tagline,
+        phone,
+        upiId,
+        address
+      });
+      localStorage.setItem(getWorkspaceStorageKey(newUserId), JSON.stringify(workspaceData));
+
+      // Show auto-generated Login ID & Expiry card
+      newlyCreatedUserId = newUserId;
+      const status = getSubscriptionStatus(newUser);
+      document.getElementById('register-form').classList.add('hidden');
+      document.getElementById('reg-success-box').classList.remove('hidden');
+      document.getElementById('created-user-id').textContent = newUserId;
+      document.getElementById('created-user-email').textContent = email;
+      document.getElementById('created-user-expiry').textContent = `${status.expiryDateStr} (${status.remainingDays} Days Free)`;
+      showToast(`Registered! Your Login ID is ${newUserId}`);
+    }
+
+    function enterWorkspaceAfterSignup() {
+      if (!newlyCreatedUserId) return;
+      const user = accountsStore.users.find(u => u.id === newlyCreatedUserId);
+      if (user) {
+        localStorage.setItem(SESSION_KEY, user.id);
+        initializeAuthenticatedUser(user);
+      }
+    }
+
+    function initializeAuthenticatedUser(user) {
+      currentUser = user;
+      const sub = getSubscriptionStatus(user);
+
+      document.getElementById('auth-screen').classList.add('hidden');
+
+      // Check 7-Day Free Trial Expiry / Manual Lock
+      if (sub.isLocked) {
+        document.getElementById('app-shell').classList.add('hidden');
+        document.getElementById('lock-screen').classList.remove('hidden');
+        document.getElementById('lock-shop-name').textContent = user.bizName;
+        document.getElementById('lock-user-id').textContent = user.id;
+        document.getElementById('lock-user-email').textContent = user.email;
+        document.getElementById('lock-expiry-date').textContent = sub.expiryDateStr;
+        return;
+      }
+
+      document.getElementById('lock-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+
+      appState = loadUserWorkspace(user);
+      updateHeaderBranding();
+      populateWorkEntryDropdowns();
+
+      // Configure Super Admin vs Regular User UI
+      const adminTabBtn = document.getElementById('nav-tab-admin');
+      if (user.role === 'admin') {
+        adminTabBtn.classList.remove('hidden');
+        updateAdminRequestBadge();
+      } else {
+        adminTabBtn.classList.add('hidden');
+      }
+
+      switchTab('dashboard');
+    }
+
+    function logoutUser() {
+      localStorage.removeItem(SESSION_KEY);
+      currentUser = null;
+      appState = null;
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('lock-screen').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+      document.getElementById('login-password').value = '';
+      switchAuthMode('login');
+      showToast('Logged out safely.');
+    }
 
     // Date Helpers
     function getTodayISO() {
@@ -1086,27 +1706,6 @@
       return '₹' + val.toLocaleString('en-IN', { maximumFractionDigits: 2 });
     }
 
-    // Storage Management
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return getDefaultState();
-        const parsed = JSON.parse(raw);
-        return { ...getDefaultState(), ...parsed };
-      } catch (e) {
-        console.error('Error loading storage:', e);
-        return getDefaultState();
-      }
-    }
-
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-      } catch (e) {
-        showToast('Warning: Could not save to browser storage.', 'error');
-      }
-    }
-
     // Toast Feedback
     function showToast(message, type = 'success') {
       const container = document.getElementById('toast-container');
@@ -1120,7 +1719,7 @@
         toast.style.opacity = '0';
         toast.style.transform = 'translateY(-8px)';
         setTimeout(() => toast.remove(), 300);
-      }, 3200);
+      }, 3400);
     }
 
     function escapeHTML(str) {
@@ -1134,7 +1733,8 @@
     // Tab Navigation
     function switchTab(tabId) {
       document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
-      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+      const targetPanel = document.getElementById(`tab-${tabId}`);
+      if (targetPanel) targetPanel.classList.remove('hidden');
 
       document.querySelectorAll('.nav-tab').forEach(btn => {
         if (btn.dataset.tab === tabId) {
@@ -1156,15 +1756,42 @@
         renderExpenses();
       } else if (tabId === 'settings') {
         renderSettings();
+      } else if (tabId === 'admin' && currentUser && currentUser.role === 'admin') {
+        renderAdminPanel();
       }
     }
 
-    // Header & Dynamic Monogram Logo
+    // Header, Dynamic Monogram Logo & Expiry Countdown Display
     function updateHeaderBranding() {
+      if (!appState || !currentUser) return;
       const { bizName, tagline } = appState.settings;
       document.getElementById('header-biz-name').textContent = bizName || 'AquaPure RO Care';
       document.getElementById('header-biz-tagline').textContent = tagline || 'RO Service & Spares';
-      document.getElementById('header-today-date').textContent = formatIndianDate(getTodayISO());
+
+      const idBadge = document.getElementById('header-user-id-badge');
+      idBadge.textContent = currentUser.role === 'admin' ? 'SUPER ADMIN' : `ID: ${currentUser.id}`;
+
+      const sub = getSubscriptionStatus(currentUser);
+      const expDateEl = document.getElementById('header-expiry-date');
+      const remDaysEl = document.getElementById('header-remaining-days');
+      const mobIdEl = document.getElementById('mobile-user-id-text');
+      const mobExpEl = document.getElementById('mobile-expiry-text');
+
+      if (currentUser.role === 'admin') {
+        expDateEl.textContent = 'Super Admin Access';
+        remDaysEl.textContent = 'Unlimited';
+        remDaysEl.className = 'text-[10px] font-semibold text-gold-300';
+        mobIdEl.textContent = 'SUPER ADMIN';
+        mobExpEl.textContent = 'Unlimited Access';
+      } else {
+        expDateEl.textContent = `Exp: ${sub.expiryDateStr}`;
+        remDaysEl.textContent = `${sub.remainingDays} day${sub.remainingDays === 1 ? '' : 's'} remaining`;
+        remDaysEl.className = sub.remainingDays <= 2
+          ? 'text-[10px] font-bold text-amber-400'
+          : 'text-[10px] font-semibold text-emerald-400';
+        mobIdEl.textContent = `ID: ${currentUser.id}`;
+        mobExpEl.textContent = `Exp: ${sub.expiryDateStr} (${sub.remainingDays}d left)`;
+      }
 
       // Compute clean 2-letter monogram
       const words = (bizName || 'AP').trim().split(/\s+/);
@@ -1397,114 +2024,131 @@
     }
 
     // =========================================================================
-    // TAB 2: DAILY WORK ENTRY & POS BILLING LOGIC
+    // TAB 2: DAILY WORK ENTRY & POS BILLING FUNCTIONS
     // =========================================================================
     function populateWorkEntryDropdowns() {
-      // Technicians
-      const techSel = document.getElementById('entry-technician');
-      if (techSel) {
-        const prevTech = techSel.value;
-        techSel.innerHTML = appState.technicians.map(t => `<option value="${escapeHTML(t.name)}">${escapeHTML(t.name)}</option>`).join('');
-        if (prevTech && [...techSel.options].some(o => o.value === prevTech)) {
-          techSel.value = prevTech;
+      if (!appState) return;
+
+      const techSelect = document.getElementById('entry-technician');
+      if (techSelect) {
+        const prevTech = techSelect.value;
+        techSelect.innerHTML = (appState.technicians || [])
+          .map(t => `<option value="${escapeHTML(t.name)}">${escapeHTML(t.name)}</option>`)
+          .join('');
+        if ([...techSelect.options].some(o => o.value === prevTech)) {
+          techSelect.value = prevTech;
         }
       }
 
-      // Catalog Parts
-      const partSel = document.getElementById('quick-part-select');
-      if (partSel) {
-        partSel.innerHTML = `<option value="">-- Select from Rate Card --</option>` +
-          appState.catalog.map(c => `<option value="${c.id}">${escapeHTML(c.name)} (${formatINR(c.price)})</option>`).join('');
+      const partSelect = document.getElementById('quick-part-select');
+      if (partSelect) {
+        partSelect.innerHTML = `<option value="">-- Select from Rate Card --</option>` +
+          (appState.catalog || [])
+            .map(c => `<option value="${c.id}">${escapeHTML(c.name)} — ${formatINR(c.price)}</option>`)
+            .join('');
       }
 
-      if (!document.getElementById('entry-edit-id').value) {
-        document.getElementById('form-bill-badge').textContent = `INV-2026-${appState.nextBillSeq}`;
-        if (!document.getElementById('entry-date').value) {
-          document.getElementById('entry-date').value = getTodayISO();
-        }
-        if (!document.getElementById('entry-next-due').value) {
-          document.getElementById('entry-next-due').value = getOffsetDateISO(180);
-        }
+      const editId = document.getElementById('entry-edit-id')?.value;
+      if (!editId) {
+        const dateEl = document.getElementById('entry-date');
+        if (dateEl && !dateEl.value) dateEl.value = getTodayISO();
+
+        const nextDueEl = document.getElementById('entry-next-due');
+        if (nextDueEl && !nextDueEl.value) nextDueEl.value = getOffsetDateISO(180);
+
+        const badgeEl = document.getElementById('form-bill-badge');
+        if (badgeEl) badgeEl.textContent = `BILL #INV-2026-${appState.nextBillSeq || 1002}`;
       }
-      renderLineItems();
+
+      renderEntryPartsList();
       recalculateBillTotals();
     }
 
     function addSelectedCatalogPart() {
       const sel = document.getElementById('quick-part-select');
-      const partId = sel.value;
-      if (!partId) {
-        showToast('Please select a spare part from the dropdown first.', 'error');
+      if (!sel || !sel.value) {
+        showToast('Please choose a spare part from the rate card first.', 'error');
         return;
       }
-      const item = appState.catalog.find(c => c.id === partId);
+      const item = (appState.catalog || []).find(c => c.id === sel.value);
       if (!item) return;
 
-      const existing = currentLineItems.find(li => li.name === item.name && li.rate === item.price);
+      const existing = currentLineItems.find(p => p.name === item.name && Number(p.rate) === Number(item.price));
       if (existing) {
         existing.qty += 1;
       } else {
-        currentLineItems.push({ name: item.name, qty: 1, rate: Number(item.price) });
+        currentLineItems.push({
+          name: item.name,
+          hsn: item.category === 'Service / AMC' ? '9987' : '8421',
+          qty: 1,
+          rate: Number(item.price) || 0
+        });
       }
       sel.value = '';
-      renderLineItems();
+      renderEntryPartsList();
       recalculateBillTotals();
     }
 
     function addCustomPartRow() {
-      currentLineItems.push({ name: '', qty: 1, rate: 0 });
-      renderLineItems();
+      currentLineItems.push({
+        name: '',
+        hsn: '8421',
+        qty: 1,
+        rate: 0
+      });
+      renderEntryPartsList();
       recalculateBillTotals();
     }
 
-    function updateLineItem(index, field, value) {
-      if (!currentLineItems[index]) return;
-      if (field === 'name') {
-        currentLineItems[index].name = value;
-      } else if (field === 'qty') {
-        currentLineItems[index].qty = Math.max(1, parseInt(value, 10) || 1);
+    function updateLineItem(idx, field, value) {
+      if (!currentLineItems[idx]) return;
+      if (field === 'qty') {
+        currentLineItems[idx].qty = Math.max(1, parseInt(value, 10) || 1);
       } else if (field === 'rate') {
-        currentLineItems[index].rate = Math.max(0, parseFloat(value) || 0);
+        currentLineItems[idx].rate = Math.max(0, parseFloat(value) || 0);
+      } else {
+        currentLineItems[idx][field] = value;
       }
-      recalculateBillTotals();
-      // Update row total text without losing input focus
-      const rowTotalEl = document.getElementById(`line-total-${index}`);
-      if (rowTotalEl) {
-        rowTotalEl.textContent = formatINR(currentLineItems[index].qty * currentLineItems[index].rate);
-      }
-    }
-
-    function removeLineItem(index) {
-      currentLineItems.splice(index, 1);
-      renderLineItems();
       recalculateBillTotals();
     }
 
-    function renderLineItems() {
+    function removeLineItem(idx) {
+      currentLineItems.splice(idx, 1);
+      renderEntryPartsList();
+      recalculateBillTotals();
+    }
+
+    function renderEntryPartsList() {
       const container = document.getElementById('entry-parts-list');
-      const emptyMsg = document.getElementById('entry-parts-empty');
+      const emptyBox = document.getElementById('entry-parts-empty');
+      if (!container || !emptyBox) return;
 
       if (currentLineItems.length === 0) {
         container.innerHTML = '';
-        emptyMsg.classList.remove('hidden');
+        emptyBox.classList.remove('hidden');
         return;
       }
 
-      emptyMsg.classList.add('hidden');
+      emptyBox.classList.add('hidden');
       container.innerHTML = currentLineItems.map((item, idx) => `
-        <div class="grid grid-cols-12 gap-2 items-center bg-obsidian-950/90 p-2.5 rounded-xl border border-gray-800">
-          <div class="col-span-12 sm:col-span-6">
-            <input type="text" value="${escapeHTML(item.name)}" oninput="updateLineItem(${idx}, 'name', this.value)" placeholder="Part / Filter description" class="luxury-input w-full px-2.5 py-1.5 rounded-lg text-xs" />
+        <div class="grid grid-cols-12 gap-2 items-center p-2.5 rounded-xl bg-obsidian-950 border border-gray-800">
+          <div class="col-span-6 sm:col-span-6">
+            <input type="text" value="${escapeHTML(item.name)}" placeholder="Part / Filter Name"
+              oninput="updateLineItem(${idx}, 'name', this.value)"
+              class="luxury-input w-full px-2.5 py-1.5 rounded-lg text-xs" />
           </div>
-          <div class="col-span-4 sm:col-span-2">
-            <input type="number" min="1" value="${item.qty}" oninput="updateLineItem(${idx}, 'qty', this.value)" title="Quantity" class="luxury-input w-full px-2 py-1.5 rounded-lg text-xs text-center font-mono" />
+          <div class="col-span-2 sm:col-span-2">
+            <input type="number" min="1" value="${item.qty}" title="Qty"
+              oninput="updateLineItem(${idx}, 'qty', this.value)"
+              class="luxury-input w-full px-2 py-1.5 rounded-lg text-xs text-center font-mono" />
           </div>
-          <div class="col-span-4 sm:col-span-2">
-            <input type="number" min="0" value="${item.rate}" oninput="updateLineItem(${idx}, 'rate', this.value)" title="Unit Price (₹)" class="luxury-input w-full px-2 py-1.5 rounded-lg text-xs text-right font-mono" />
+          <div class="col-span-3 sm:col-span-3">
+            <input type="number" min="0" value="${item.rate}" title="Rate (₹)"
+              oninput="updateLineItem(${idx}, 'rate', this.value)"
+              class="luxury-input w-full px-2.5 py-1.5 rounded-lg text-xs text-right font-mono" />
           </div>
-          <div class="col-span-4 sm:col-span-2 flex items-center justify-end gap-1.5">
-            <span id="line-total-${idx}" class="font-mono text-xs font-semibold text-gold-200">${formatINR(item.qty * item.rate)}</span>
-            <button type="button" onclick="removeLineItem(${idx})" class="text-rose-400 hover:text-rose-300 p-1">
+          <div class="col-span-1 text-right">
+            <button type="button" onclick="removeLineItem(${idx})" class="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs">
               <i class="fa-solid fa-xmark"></i>
             </button>
           </div>
@@ -1514,60 +2158,72 @@
 
     function handlePaymentStatusChange() {
       const status = document.getElementById('entry-payment-status').value;
-      const partialWrapper = document.getElementById('partial-paid-wrapper');
+      const partialWrap = document.getElementById('partial-paid-wrapper');
       if (status === 'Partial') {
-        partialWrapper.classList.remove('hidden');
+        partialWrap.classList.remove('hidden');
       } else {
-        partialWrapper.classList.add('hidden');
+        partialWrap.classList.add('hidden');
       }
       recalculateBillTotals();
     }
 
     function recalculateBillTotals() {
       const partsSubtotal = currentLineItems.reduce((sum, item) => sum + ((Number(item.qty) || 0) * (Number(item.rate) || 0)), 0);
-      const labor = Math.max(0, Number(document.getElementById('entry-labor-charge').value) || 0);
-      const discount = Math.max(0, Number(document.getElementById('entry-discount').value) || 0);
-      const gstRate = Math.max(0, Number(document.getElementById('entry-gst-rate').value) || 0);
-      const taxableSubtotal = Math.max(0, partsSubtotal + labor - discount);
-      const gstAmount = Math.round((taxableSubtotal * gstRate) / 100);
-      const grandTotal = taxableSubtotal + gstAmount;
+      const labor = Math.max(0, parseFloat(document.getElementById('entry-labor-charge')?.value) || 0);
+      const discount = Math.max(0, parseFloat(document.getElementById('entry-discount')?.value) || 0);
+      const gstRate = parseFloat(document.getElementById('entry-gst-rate')?.value) || 0;
 
-      document.getElementById('calc-parts-subtotal').textContent = formatINR(partsSubtotal);
-      document.getElementById('calc-gst-label').textContent = `${gstRate}%`;
-      document.getElementById('calc-gst-amount').textContent = formatINR(gstAmount);
-      document.getElementById('calc-grand-total').textContent = formatINR(grandTotal);
+      const taxableAmount = Math.max(0, partsSubtotal + labor - discount);
+      const gstAmount = Math.round((taxableAmount * gstRate) / 100);
+      const grandTotal = Math.round(taxableAmount + gstAmount);
+
+      const partsSubEl = document.getElementById('calc-parts-subtotal');
+      const gstLabelEl = document.getElementById('calc-gst-label');
+      const gstAmtEl = document.getElementById('calc-gst-amount');
+      const grandEl = document.getElementById('calc-grand-total');
+
+      if (partsSubEl) partsSubEl.textContent = formatINR(partsSubtotal);
+      if (gstLabelEl) gstLabelEl.textContent = `${gstRate}%`;
+      if (gstAmtEl) gstAmtEl.textContent = formatINR(gstAmount);
+      if (grandEl) grandEl.textContent = formatINR(grandTotal);
+
       return { partsSubtotal, labor, discount, gstRate, gstAmount, grandTotal };
     }
 
-    function saveWorkEntry(shouldPrint) {
+    function saveWorkEntry(openInvoiceAfter) {
       const customerName = document.getElementById('entry-customer-name').value.trim();
       const customerPhone = document.getElementById('entry-customer-phone').value.trim();
       const date = document.getElementById('entry-date').value || getTodayISO();
-      const nextDueDate = document.getElementById('entry-next-due').value || '';
 
-      if (!customerName) {
-        showToast('Please enter the Customer Name.', 'error');
-        document.getElementById('entry-customer-name').focus();
+      if (!customerName || !customerPhone) {
+        showToast('Please enter Customer Name and Mobile Number.', 'error');
         return;
       }
 
       const validParts = currentLineItems
-        .filter(p => p.name.trim() !== '')
-        .map(p => ({ name: p.name.trim(), hsn: '8421', qty: Number(p.qty) || 1, rate: Number(p.rate) || 0 }));
+        .filter(p => (p.name || '').trim() !== '')
+        .map(p => ({
+          name: p.name.trim(),
+          hsn: p.hsn || '8421',
+          qty: Math.max(1, Number(p.qty) || 1),
+          rate: Math.max(0, Number(p.rate) || 0)
+        }));
 
-      const { labor, discount, gstRate, gstAmount, grandTotal } = recalculateBillTotals();
+      const totals = recalculateBillTotals();
       const paymentStatus = document.getElementById('entry-payment-status').value;
       const paymentMode = document.getElementById('entry-payment-mode').value;
       let amountPaid = 0;
 
       if (paymentStatus === 'Paid') {
-        amountPaid = grandTotal;
+        amountPaid = totals.grandTotal;
       } else if (paymentStatus === 'Partial') {
-        amountPaid = Math.min(grandTotal, Math.max(0, Number(document.getElementById('entry-amount-paid').value) || 0));
+        amountPaid = Math.min(totals.grandTotal, Math.max(0, parseFloat(document.getElementById('entry-amount-paid').value) || 0));
+      } else {
+        amountPaid = 0;
       }
 
       const editId = document.getElementById('entry-edit-id').value;
-      let savedEntryId = '';
+      let savedEntryId = editId;
 
       if (editId) {
         const idx = appState.entries.findIndex(e => e.id === editId);
@@ -1575,65 +2231,64 @@
           appState.entries[idx] = {
             ...appState.entries[idx],
             date,
-            nextDueDate,
+            nextDueDate: document.getElementById('entry-next-due').value || '',
             customerName,
-            customerPhone: customerPhone || 'N/A',
+            customerPhone,
             area: document.getElementById('entry-area').value.trim(),
             brand: document.getElementById('entry-brand').value,
             serviceType: document.getElementById('entry-service-type').value,
             tds: document.getElementById('entry-tds').value.trim(),
             technician: document.getElementById('entry-technician').value,
             parts: validParts,
-            laborCharge: labor,
-            discount,
-            gstRate,
-            gstAmount,
-            grandTotal,
+            laborCharge: totals.labor,
+            discount: totals.discount,
+            gstRate: totals.gstRate,
+            gstAmount: totals.gstAmount,
+            grandTotal: totals.grandTotal,
             paymentStatus,
             paymentMode,
             amountPaid,
             notes: document.getElementById('entry-notes').value.trim()
           };
-          savedEntryId = editId;
-          showToast(`Updated Invoice ${appState.entries[idx].billNo}!`);
         }
       } else {
-        const billNo = `INV-2026-${appState.nextBillSeq++}`;
-        const newEntry = {
-          id: 'e' + Date.now(),
+        savedEntryId = 'e' + Date.now();
+        const billSeq = appState.nextBillSeq || 1002;
+        const billNo = `INV-2026-${billSeq}`;
+        appState.nextBillSeq = billSeq + 1;
+
+        appState.entries.unshift({
+          id: savedEntryId,
           billNo,
           date,
-          nextDueDate,
+          nextDueDate: document.getElementById('entry-next-due').value || '',
           customerName,
-          customerPhone: customerPhone || 'N/A',
+          customerPhone,
           area: document.getElementById('entry-area').value.trim(),
           brand: document.getElementById('entry-brand').value,
           serviceType: document.getElementById('entry-service-type').value,
           tds: document.getElementById('entry-tds').value.trim(),
           technician: document.getElementById('entry-technician').value,
           parts: validParts,
-          laborCharge: labor,
-          discount,
-          gstRate,
-          gstAmount,
-          grandTotal,
+          laborCharge: totals.labor,
+          discount: totals.discount,
+          gstRate: totals.gstRate,
+          gstAmount: totals.gstAmount,
+          grandTotal: totals.grandTotal,
           paymentStatus,
           paymentMode,
           amountPaid,
           notes: document.getElementById('entry-notes').value.trim()
-        };
-        appState.entries.unshift(newEntry);
-        savedEntryId = newEntry.id;
-        showToast(`Saved Work Log & Generated ${billNo}!`);
+        });
       }
 
       saveState();
       resetWorkEntryForm();
+      switchTab('dashboard');
+      showToast(editId ? 'Work entry & invoice updated!' : 'Work entry saved to ledger!');
 
-      if (shouldPrint && savedEntryId) {
+      if (openInvoiceAfter && savedEntryId) {
         openBillModal(savedEntryId);
-      } else {
-        switchTab('dashboard');
       }
     }
 
@@ -1643,37 +2298,37 @@
 
       switchTab('work-entry');
       document.getElementById('entry-edit-id').value = entry.id;
-      document.getElementById('form-mode-title').textContent = `Edit Work Entry & Invoice (${entry.billNo})`;
-      document.getElementById('form-bill-badge').textContent = entry.billNo;
+      document.getElementById('form-mode-title').textContent = `Edit Work Entry — ${entry.billNo}`;
+      document.getElementById('form-bill-badge').textContent = `BILL #${entry.billNo}`;
       document.getElementById('cancel-edit-btn').classList.remove('hidden');
 
-      document.getElementById('entry-date').value = entry.date;
-      document.getElementById('entry-next-due').value = entry.nextDueDate || getOffsetDateISO(180);
-      document.getElementById('entry-technician').value = entry.technician;
-      document.getElementById('entry-customer-name').value = entry.customerName;
-      document.getElementById('entry-customer-phone').value = entry.customerPhone === 'N/A' ? '' : entry.customerPhone;
+      document.getElementById('entry-date').value = entry.date || getTodayISO();
+      document.getElementById('entry-next-due').value = entry.nextDueDate || '';
+      document.getElementById('entry-technician').value = entry.technician || '';
+      document.getElementById('entry-customer-name').value = entry.customerName || '';
+      document.getElementById('entry-customer-phone').value = entry.customerPhone || '';
       document.getElementById('entry-area').value = entry.area || '';
-      document.getElementById('entry-brand').value = entry.brand;
-      document.getElementById('entry-service-type').value = entry.serviceType;
+      document.getElementById('entry-brand').value = entry.brand || 'Kent Grand+ RO+UV';
+      document.getElementById('entry-service-type').value = entry.serviceType || 'General Service & TDS Check';
       document.getElementById('entry-tds').value = entry.tds || '';
       document.getElementById('entry-notes').value = entry.notes || '';
-      document.getElementById('entry-labor-charge').value = entry.laborCharge || 0;
-      document.getElementById('entry-discount').value = entry.discount || 0;
-      document.getElementById('entry-gst-rate').value = entry.gstRate || 0;
-      document.getElementById('entry-payment-status').value = entry.paymentStatus;
-      document.getElementById('entry-payment-mode').value = entry.paymentMode;
-      document.getElementById('entry-amount-paid').value = entry.amountPaid || 0;
+      document.getElementById('entry-labor-charge').value = entry.laborCharge ?? 250;
+      document.getElementById('entry-discount').value = entry.discount ?? 0;
+      document.getElementById('entry-gst-rate').value = String(entry.gstRate ?? 0);
+      document.getElementById('entry-payment-status').value = entry.paymentStatus || 'Paid';
+      document.getElementById('entry-payment-mode').value = entry.paymentMode || 'UPI / GPay';
+      document.getElementById('entry-amount-paid').value = entry.amountPaid ?? 0;
 
       currentLineItems = (entry.parts || []).map(p => ({ ...p }));
       handlePaymentStatusChange();
-      renderLineItems();
+      renderEntryPartsList();
       recalculateBillTotals();
     }
 
     function resetWorkEntryForm() {
       document.getElementById('entry-edit-id').value = '';
       document.getElementById('form-mode-title').textContent = 'New Daily Work Entry & POS Bill';
-      document.getElementById('form-bill-badge').textContent = `INV-2026-${appState.nextBillSeq}`;
+      document.getElementById('form-bill-badge').textContent = `BILL #INV-2026-${appState?.nextBillSeq || 1002}`;
       document.getElementById('cancel-edit-btn').classList.add('hidden');
 
       document.getElementById('entry-date').value = getTodayISO();
@@ -1683,44 +2338,48 @@
       document.getElementById('entry-area').value = '';
       document.getElementById('entry-tds').value = '';
       document.getElementById('entry-notes').value = '';
-      document.getElementById('entry-labor-charge').value = '250';
-      document.getElementById('entry-discount').value = '0';
+      document.getElementById('entry-labor-charge').value = 250;
+      document.getElementById('entry-discount').value = 0;
       document.getElementById('entry-gst-rate').value = '0';
       document.getElementById('entry-payment-status').value = 'Paid';
       document.getElementById('entry-payment-mode').value = 'UPI / GPay';
-      document.getElementById('entry-amount-paid').value = '0';
-      document.getElementById('partial-paid-wrapper').classList.add('hidden');
+      document.getElementById('entry-amount-paid').value = 0;
 
       currentLineItems = [];
-      renderLineItems();
+      handlePaymentStatusChange();
+      renderEntryPartsList();
       recalculateBillTotals();
     }
 
     // =========================================================================
-    // TAB 3: CATALOG / RATE CARD MANAGEMENT
+    // TAB 3: PARTS & SERVICE RATE CARD (CATALOG) FUNCTIONS
     // =========================================================================
     function renderCatalog() {
-      const search = (document.getElementById('cat-search').value || '').toLowerCase().trim();
-      const filtered = appState.catalog.filter(item =>
-        item.name.toLowerCase().includes(search) || item.category.toLowerCase().includes(search)
+      const q = (document.getElementById('cat-search')?.value || '').toLowerCase().trim();
+      const items = (appState.catalog || []).filter(c =>
+        !q || `${c.name} ${c.category}`.toLowerCase().includes(q)
       );
 
       const tbody = document.getElementById('catalog-table-body');
-      tbody.innerHTML = filtered.map(item => `
+      if (!tbody) return;
+
+      tbody.innerHTML = items.map(item => `
         <tr class="hover:bg-obsidian-750/60 transition">
           <td class="py-3 px-4 font-medium text-white">${escapeHTML(item.name)}</td>
           <td class="py-3 px-4">
-            <span class="px-2 py-0.5 rounded-md bg-obsidian-950 border border-gray-800 text-[11px] text-gray-300">${escapeHTML(item.category)}</span>
+            <span class="px-2 py-0.5 rounded-md bg-obsidian-950 border border-gray-800 text-xs text-gray-300">${escapeHTML(item.category)}</span>
           </td>
           <td class="py-3 px-4 text-right font-mono text-gray-400">${item.cost ? formatINR(item.cost) : '-'}</td>
           <td class="py-3 px-4 text-right font-mono font-bold text-gold-300">${formatINR(item.price)}</td>
           <td class="py-3 px-4 text-right whitespace-nowrap">
-            <button onclick="editCatalogItem('${item.id}')" class="p-1.5 rounded-lg bg-obsidian-750 hover:bg-obsidian-700 text-gray-300 border border-gray-700 text-xs mr-1">
-              <i class="fa-solid fa-pen"></i>
-            </button>
-            <button onclick="deleteCatalogItem('${item.id}')" class="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs">
-              <i class="fa-solid fa-trash"></i>
-            </button>
+            <div class="inline-flex items-center gap-1.5">
+              <button onclick="editCatalogItem('${item.id}')" class="p-1.5 rounded-lg bg-obsidian-750 hover:bg-obsidian-700 text-gray-300 border border-gray-700 text-xs">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+              <button onclick="deleteCatalogItem('${item.id}')" class="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </div>
           </td>
         </tr>
       `).join('');
@@ -1729,12 +2388,12 @@
     function saveCatalogItem() {
       const name = document.getElementById('cat-name').value.trim();
       const category = document.getElementById('cat-category').value;
-      const price = Number(document.getElementById('cat-price').value);
-      const cost = Number(document.getElementById('cat-cost').value) || 0;
+      const price = parseFloat(document.getElementById('cat-price').value);
+      const cost = parseFloat(document.getElementById('cat-cost').value) || 0;
       const editId = document.getElementById('cat-edit-id').value;
 
       if (!name || isNaN(price) || price < 0) {
-        showToast('Enter valid part name and customer rate.', 'error');
+        showToast('Enter a valid Part Name and Customer Rate.', 'error');
         return;
       }
 
@@ -1742,7 +2401,6 @@
         const idx = appState.catalog.findIndex(c => c.id === editId);
         if (idx !== -1) {
           appState.catalog[idx] = { ...appState.catalog[idx], name, category, price, cost };
-          showToast('Rate card item updated!');
         }
       } else {
         appState.catalog.push({
@@ -1752,12 +2410,13 @@
           price,
           cost
         });
-        showToast('New item added to Rate Card!');
       }
 
       saveState();
       resetCatalogForm();
       renderCatalog();
+      populateWorkEntryDropdowns();
+      showToast(editId ? 'Rate card item updated!' : 'Added to Rate Card!');
     }
 
     function editCatalogItem(id) {
@@ -1785,32 +2444,34 @@
       appState.catalog = appState.catalog.filter(c => c.id !== id);
       saveState();
       renderCatalog();
-      showToast('Item removed from Rate Card.');
+      populateWorkEntryDropdowns();
+      showToast('Item removed from rate card.');
     }
 
     // =========================================================================
-    // TAB 4: EXPENSES & CASHBOOK
+    // TAB 4: EXPENSES & CASHBOOK FUNCTIONS
     // =========================================================================
     function renderExpenses() {
-      if (!document.getElementById('exp-date').value) {
-        document.getElementById('exp-date').value = getTodayISO();
-      }
-      const total = appState.expenses.reduce((sum, x) => sum + (Number(x.amount) || 0), 0);
-      document.getElementById('expense-total-badge').textContent = formatINR(total);
+      const dateInput = document.getElementById('exp-date');
+      if (dateInput && !dateInput.value) dateInput.value = getTodayISO();
 
-      const sorted = [...appState.expenses].sort((a, b) => b.date.localeCompare(a.date));
+      const sorted = [...(appState.expenses || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      const totalOutflow = sorted.reduce((sum, x) => sum + (Number(x.amount) || 0), 0);
+      const badge = document.getElementById('expense-total-badge');
+      if (badge) badge.textContent = formatINR(totalOutflow);
+
       const tbody = document.getElementById('expenses-table-body');
+      if (!tbody) return;
+
       tbody.innerHTML = sorted.map(exp => `
         <tr class="hover:bg-obsidian-750/60 transition">
           <td class="py-3 px-4 font-mono text-xs text-gray-300 whitespace-nowrap">${formatIndianDate(exp.date)}</td>
-          <td class="py-3 px-4">
-            <span class="px-2 py-0.5 rounded-md bg-obsidian-950 border border-gray-800 text-[11px] text-gold-200">${escapeHTML(exp.category)}</span>
-          </td>
+          <td class="py-3 px-4 text-xs text-gold-300 font-medium">${escapeHTML(exp.category)}</td>
           <td class="py-3 px-4 text-gray-200">${escapeHTML(exp.description)}</td>
           <td class="py-3 px-4 text-xs text-gray-400">${escapeHTML(exp.mode)}</td>
           <td class="py-3 px-4 text-right font-mono font-bold text-rose-400">${formatINR(exp.amount)}</td>
           <td class="py-3 px-4 text-right">
-            <button onclick="deleteExpense('${exp.id}')" class="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs">
+            <button onclick="deleteExpense('${exp.id}')" class="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs">
               <i class="fa-solid fa-trash"></i>
             </button>
           </td>
@@ -1822,11 +2483,11 @@
       const date = document.getElementById('exp-date').value || getTodayISO();
       const category = document.getElementById('exp-category').value;
       const description = document.getElementById('exp-desc').value.trim();
-      const amount = Number(document.getElementById('exp-amount').value);
+      const amount = parseFloat(document.getElementById('exp-amount').value);
       const mode = document.getElementById('exp-mode').value;
 
       if (!description || isNaN(amount) || amount <= 0) {
-        showToast('Enter valid expense description and amount.', 'error');
+        showToast('Please enter Expense Description and valid Amount.', 'error');
         return;
       }
 
@@ -1843,7 +2504,7 @@
       document.getElementById('exp-desc').value = '';
       document.getElementById('exp-amount').value = '';
       renderExpenses();
-      showToast('Expense recorded in cashbook!');
+      showToast('Expense recorded!');
     }
 
     function deleteExpense(id) {
@@ -1854,7 +2515,7 @@
     }
 
     // =========================================================================
-    // TAB 5: SHOP SETTINGS, TECHNICIANS & EXPORT/BACKUP
+    // TAB 5: SHOP SETTINGS (WITH ADMIN APPROVAL WORKFLOW) & TECHNICIANS
     // =========================================================================
     function renderSettings() {
       const s = appState.settings;
@@ -1867,11 +2528,45 @@
       document.getElementById('set-biz-address').value = s.address || '';
       document.getElementById('set-biz-footer').value = s.footerNote || '';
 
+      const lockPill = document.getElementById('settings-lock-pill');
+      const helperNote = document.getElementById('settings-helper-note');
+      const saveBtn = document.getElementById('btn-save-settings');
+      const pendingBanner = document.getElementById('pending-change-banner');
+
+      if (currentUser.role === 'admin') {
+        lockPill.innerHTML = `<i class="fa-solid fa-crown mr-1"></i> Super Admin Direct Save`;
+        lockPill.className = 'px-2.5 py-1 rounded-full bg-gold-400/15 border border-gold-400/35 text-gold-300 text-[11px] font-semibold';
+        helperNote.textContent = 'Admin changes take effect immediately.';
+        saveBtn.textContent = 'Save Business Settings';
+        pendingBanner.classList.add('hidden');
+      } else {
+        lockPill.innerHTML = `<i class="fa-solid fa-shield-halved mr-1"></i> Admin Approval Required for Edits`;
+        lockPill.className = 'px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-semibold';
+        helperNote.textContent = 'Changes require approval from Admin (dharunlogeshmdu@gmail.com).';
+        saveBtn.textContent = 'Submit Changes for Admin Approval';
+
+        // Check if this user has a pending approval request
+        accountsStore = loadAccountsStore();
+        const userRecord = accountsStore.users.find(u => u.id === currentUser.id);
+        if (userRecord && userRecord.pendingSettingsRequest) {
+          const req = userRecord.pendingSettingsRequest;
+          pendingBanner.classList.remove('hidden');
+          document.getElementById('pending-req-date').textContent = `Requested: ${formatIndianDate(req.requestedDate)}`;
+          document.getElementById('pending-req-diff').innerHTML = `
+            <div><strong>Proposed Shop Name:</strong> ${escapeHTML(req.proposedSettings.bizName)}</div>
+            <div><strong>Proposed Phone:</strong> ${escapeHTML(req.proposedSettings.phone)} | <strong>UPI:</strong> ${escapeHTML(req.proposedSettings.upiId || 'N/A')}</div>
+            <div><strong>Proposed Address:</strong> ${escapeHTML(req.proposedSettings.address)}</div>
+          `;
+        } else {
+          pendingBanner.classList.add('hidden');
+        }
+      }
+
       renderTechniciansList();
     }
 
     function saveShopSettings() {
-      appState.settings = {
+      const proposedSettings = {
         bizName: document.getElementById('set-biz-name').value.trim() || 'AquaPure RO Care & Services',
         tagline: document.getElementById('set-biz-tagline').value.trim(),
         phone: document.getElementById('set-biz-phone').value.trim(),
@@ -1881,9 +2576,268 @@
         address: document.getElementById('set-biz-address').value.trim(),
         footerNote: document.getElementById('set-biz-footer').value.trim()
       };
-      saveState();
-      updateHeaderBranding();
-      showToast('Business settings saved!');
+
+      // Super Admin saves directly without approval
+      if (currentUser.role === 'admin') {
+        appState.settings = proposedSettings;
+        saveState();
+        updateHeaderBranding();
+        showToast('Admin business settings saved!');
+        return;
+      }
+
+      // Regular users submit an approval request to Admin
+      accountsStore = loadAccountsStore();
+      const userIdx = accountsStore.users.findIndex(u => u.id === currentUser.id);
+      if (userIdx === -1) return;
+
+      const requestObj = {
+        requestId: 'REQ-' + Date.now(),
+        userId: currentUser.id,
+        userEmail: currentUser.email,
+        currentBizName: appState.settings.bizName,
+        requestedDate: getTodayISO(),
+        currentSettings: { ...appState.settings },
+        proposedSettings
+      };
+
+      accountsStore.users[userIdx].pendingSettingsRequest = requestObj;
+      // Replace any older pending request from the same user
+      accountsStore.pendingRequests = (accountsStore.pendingRequests || []).filter(r => r.userId !== currentUser.id);
+      accountsStore.pendingRequests.unshift(requestObj);
+      saveAccountsStore();
+
+      renderSettings();
+      showToast('Change request sent to Admin! Settings will update once approved.');
+    }
+
+    // =========================================================================
+    // TAB 6: SUPER ADMIN CONTROL PANEL FUNCTIONS
+    // =========================================================================
+    function updateAdminRequestBadge() {
+      accountsStore = loadAccountsStore();
+      const count = (accountsStore.pendingRequests || []).length;
+      const badge = document.getElementById('admin-req-count-badge');
+      if (badge) {
+        badge.textContent = count;
+        if (count > 0) badge.classList.remove('hidden');
+        else badge.classList.add('hidden');
+      }
+    }
+
+    function renderAdminPanel() {
+      accountsStore = loadAccountsStore();
+      const allUsers = accountsStore.users.filter(u => u.role !== 'admin');
+      const pendingReqs = accountsStore.pendingRequests || [];
+
+      let activeCount = 0;
+      let lockedCount = 0;
+      allUsers.forEach(u => {
+        const st = getSubscriptionStatus(u);
+        if (st.isLocked) lockedCount++;
+        else activeCount++;
+      });
+
+      document.getElementById('admin-kpi-total-users').textContent = allUsers.length;
+      document.getElementById('admin-kpi-active-users').textContent = activeCount;
+      document.getElementById('admin-kpi-locked-users').textContent = lockedCount;
+      document.getElementById('admin-kpi-pending-approvals').textContent = pendingReqs.length;
+      updateAdminRequestBadge();
+      updateAdminUndoButton();
+
+      // Render Pending Approval Cards
+      const approvalsList = document.getElementById('admin-approvals-list');
+      const approvalsEmpty = document.getElementById('admin-approvals-empty');
+
+      if (pendingReqs.length === 0) {
+        approvalsList.innerHTML = '';
+        approvalsEmpty.classList.remove('hidden');
+      } else {
+        approvalsEmpty.classList.add('hidden');
+        approvalsList.innerHTML = pendingReqs.map(req => `
+          <div class="p-4 rounded-xl bg-obsidian-950 border border-amber-500/35 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="space-y-1.5 text-xs">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-gold-400/15 text-gold-300 font-mono font-bold">${escapeHTML(req.userId)}</span>
+                <span class="font-bold text-white">${escapeHTML(req.currentBizName)}</span>
+                <span class="text-gray-400 font-mono">(${escapeHTML(req.userEmail)})</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                <div class="p-2.5 rounded-lg bg-obsidian-900 border border-gray-800">
+                  <div class="text-[10px] uppercase text-gray-500 font-bold mb-1">Current Approved Details</div>
+                  <div class="text-gray-300"><strong>Name:</strong> ${escapeHTML(req.currentSettings.bizName)}</div>
+                  <div class="text-gray-400"><strong>Phone:</strong> ${escapeHTML(req.currentSettings.phone)}</div>
+                  <div class="text-gray-400"><strong>Address:</strong> ${escapeHTML(req.currentSettings.address)}</div>
+                </div>
+                <div class="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30">
+                  <div class="text-[10px] uppercase text-amber-300 font-bold mb-1">Requested New Details</div>
+                  <div class="text-white"><strong>Name:</strong> ${escapeHTML(req.proposedSettings.bizName)}</div>
+                  <div class="text-amber-200"><strong>Phone:</strong> ${escapeHTML(req.proposedSettings.phone)} | <strong>UPI:</strong> ${escapeHTML(req.proposedSettings.upiId || '-')}</div>
+                  <div class="text-amber-200"><strong>Address:</strong> ${escapeHTML(req.proposedSettings.address)}</div>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="approveUserSettingsRequest('${req.userId}')" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-check"></i> Approve Changes
+              </button>
+              <button onclick="rejectUserSettingsRequest('${req.userId}')" class="px-3.5 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-semibold transition">
+                Reject
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Render Registered Users Table
+      const q = (document.getElementById('admin-user-search').value || '').toLowerCase().trim();
+      const filteredUsers = allUsers.filter(u =>
+        !q || `${u.id} ${u.bizName} ${u.email} ${u.phone}`.toLowerCase().includes(q)
+      );
+
+      const tbody = document.getElementById('admin-users-table-body');
+      tbody.innerHTML = filteredUsers.map(u => {
+        const sub = getSubscriptionStatus(u);
+        const createdObj = new Date(u.createdAt);
+        const createdStr = `${String(createdObj.getDate()).padStart(2, '0')}/${String(createdObj.getMonth() + 1).padStart(2, '0')}/${createdObj.getFullYear()}`;
+        const expObj = new Date(u.expiresAt || Date.now());
+        const expISO = `${expObj.getFullYear()}-${String(expObj.getMonth() + 1).padStart(2, '0')}-${String(expObj.getDate()).padStart(2, '0')}`;
+
+        const statusBadge = sub.isLocked
+          ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">Locked / Expired</span>`
+          : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Active (${sub.remainingDays}d left)</span>`;
+
+        return `
+          <tr class="hover:bg-obsidian-750/60 transition">
+            <td class="py-3.5 px-3.5 whitespace-nowrap">
+              <div class="font-mono font-extrabold text-gold-300">${escapeHTML(u.id)}</div>
+              <div class="text-[11px] font-mono text-gray-400">Pass: <span class="text-gray-200">${escapeHTML(u.password)}</span></div>
+            </td>
+            <td class="py-3.5 px-3.5">
+              <div class="font-semibold text-white">${escapeHTML(u.bizName)}</div>
+              <div class="text-xs font-mono text-gray-400">${escapeHTML(u.email)} • ${escapeHTML(u.phone)}</div>
+            </td>
+            <td class="py-3.5 px-3.5 font-mono text-xs text-gray-400 whitespace-nowrap">${createdStr}</td>
+            <td class="py-3.5 px-3.5 whitespace-nowrap">
+              <div class="flex items-center gap-1.5">
+                <input type="date" id="admin-exp-input-${u.id}" value="${expISO}" class="luxury-input px-2 py-1 rounded-lg text-xs font-mono text-white" />
+                <button type="button" onclick="adminSetExactExpiryDate('${u.id}')" title="Save Custom Expiry Date" class="px-2 py-1 rounded-lg bg-gold-400/20 hover:bg-gold-400/30 text-gold-300 border border-gold-400/40 text-[11px] font-bold transition">
+                  Set
+                </button>
+              </div>
+              <div class="text-[11px] mt-1 ${sub.remainingDays <= 2 ? 'text-amber-400 font-semibold' : 'text-emerald-400'}">
+                ${sub.remainingDays} day${sub.remainingDays === 1 ? '' : 's'} remaining
+              </div>
+            </td>
+            <td class="py-3.5 px-3.5 text-center whitespace-nowrap">${statusBadge}</td>
+            <td class="py-3.5 px-3.5 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <button onclick="adminExtendUserDays('${u.id}', 30)" title="Add 30 Days Subscription" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition">
+                  +30d
+                </button>
+                <button onclick="adminExtendUserDays('${u.id}', 365)" title="Add 1 Year Subscription" class="px-2.5 py-1.5 rounded-lg bg-gold-400/15 hover:bg-gold-400/25 text-gold-300 border border-gold-400/30 text-xs font-semibold transition">
+                  +1yr
+                </button>
+                <button onclick="adminToggleUserLock('${u.id}')" title="${sub.isLocked ? 'Unlock User' : 'Lock User'}" class="px-2.5 py-1.5 rounded-lg bg-obsidian-750 hover:bg-obsidian-700 text-gray-200 border border-gray-700 text-xs transition">
+                  <i class="fa-solid ${sub.isLocked ? 'fa-unlock text-emerald-400' : 'fa-lock text-rose-400'}"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function adminSetExactExpiryDate(userId) {
+      accountsStore = loadAccountsStore();
+      const userIdx = accountsStore.users.findIndex(u => u.id === userId);
+      if (userIdx === -1) return;
+
+      const inputEl = document.getElementById(`admin-exp-input-${userId}`);
+      if (!inputEl || !inputEl.value) {
+        showToast('Please pick a valid expiry date.', 'error');
+        return;
+      }
+
+      const [y, m, d] = inputEl.value.split('-').map(Number);
+      // Set expiry to end of the chosen day (23:59:59 local time)
+      const newExpiryMs = new Date(y, m - 1, d, 23, 59, 59, 999).getTime();
+
+      pushAdminUndoSnapshot(`Edit Expiry (${userId})`);
+      accountsStore.users[userIdx].expiresAt = newExpiryMs;
+      if (newExpiryMs > Date.now()) {
+        accountsStore.users[userIdx].manualLocked = false;
+      }
+      saveAccountsStore();
+
+      renderAdminPanel();
+      showToast(`Updated expiry date for ${userId} to ${formatIndianDate(inputEl.value)}!`);
+    }
+
+    function approveUserSettingsRequest(userId) {
+      accountsStore = loadAccountsStore();
+      const req = (accountsStore.pendingRequests || []).find(r => r.userId === userId);
+      const userIdx = accountsStore.users.findIndex(u => u.id === userId);
+      if (!req || userIdx === -1) return;
+
+      pushAdminUndoSnapshot(`Approve Settings (${userId})`, userId);
+
+      // Apply approved settings directly into the user's workspace
+      const wsRaw = localStorage.getItem(getWorkspaceStorageKey(userId));
+      const wsData = wsRaw ? JSON.parse(wsRaw) : createInitialWorkspaceData({ bizName: req.proposedSettings.bizName, phone: req.proposedSettings.phone });
+      wsData.settings = { ...req.proposedSettings };
+      localStorage.setItem(getWorkspaceStorageKey(userId), JSON.stringify(wsData));
+
+      // Update user master profile
+      accountsStore.users[userIdx].bizName = req.proposedSettings.bizName;
+      accountsStore.users[userIdx].phone = req.proposedSettings.phone;
+      accountsStore.users[userIdx].pendingSettingsRequest = null;
+      accountsStore.pendingRequests = accountsStore.pendingRequests.filter(r => r.userId !== userId);
+      saveAccountsStore();
+
+      renderAdminPanel();
+      showToast(`Approved Business Settings update for ${userId}!`);
+    }
+
+    function rejectUserSettingsRequest(userId) {
+      accountsStore = loadAccountsStore();
+      pushAdminUndoSnapshot(`Reject Settings (${userId})`);
+      const userIdx = accountsStore.users.findIndex(u => u.id === userId);
+      if (userIdx !== -1) {
+        accountsStore.users[userIdx].pendingSettingsRequest = null;
+      }
+      accountsStore.pendingRequests = (accountsStore.pendingRequests || []).filter(r => r.userId !== userId);
+      saveAccountsStore();
+      renderAdminPanel();
+      showToast(`Rejected settings change request for ${userId}.`);
+    }
+
+    function adminExtendUserDays(userId, extraDays) {
+      accountsStore = loadAccountsStore();
+      const userIdx = accountsStore.users.findIndex(u => u.id === userId);
+      if (userIdx === -1) return;
+
+      pushAdminUndoSnapshot(`+${extraDays}d (${userId})`);
+      const baseTime = Math.max(Date.now(), accountsStore.users[userIdx].expiresAt || Date.now());
+      accountsStore.users[userIdx].expiresAt = baseTime + (extraDays * 24 * 60 * 60 * 1000);
+      accountsStore.users[userIdx].manualLocked = false;
+      saveAccountsStore();
+
+      renderAdminPanel();
+      showToast(`Extended ${userId} by +${extraDays} days and unlocked account!`);
+    }
+
+    function adminToggleUserLock(userId) {
+      accountsStore = loadAccountsStore();
+      const userIdx = accountsStore.users.findIndex(u => u.id === userId);
+      if (userIdx === -1) return;
+
+      const willLock = !accountsStore.users[userIdx].manualLocked;
+      pushAdminUndoSnapshot(`${willLock ? 'Lock' : 'Unlock'} (${userId})`);
+      accountsStore.users[userIdx].manualLocked = willLock;
+      saveAccountsStore();
+      renderAdminPanel();
+      showToast(willLock ? `Locked user ${userId}.` : `Unlocked user ${userId}.`);
     }
 
     function renderTechniciansList() {
@@ -1993,174 +2947,6 @@
       reader.readAsText(file);
     }
 
-    // =========================================================================
-    // BILL / RECEIPT MODAL, THERMAL/A4 SWITCHER & WHATSAPP SHARE
-    // =========================================================================
-    function openBillModal(entryId) {
-      const entry = appState.entries.find(e => e.id === entryId);
-      if (!entry) return;
-      activeBillEntry = entry;
-      renderPrintableBill();
-      document.getElementById('bill-modal').classList.remove('hidden');
-    }
-
-    function closeBillModal() {
-      document.getElementById('bill-modal').classList.add('hidden');
-      activeBillEntry = null;
-    }
-
-    function setPrintFormat(fmt) {
-      currentPrintFormat = fmt;
-      document.querySelectorAll('.fmt-btn').forEach(btn => {
-        btn.classList.remove('bg-gold-400', 'text-obsidian-950');
-        btn.classList.add('text-gray-400');
-      });
-      const activeBtn = document.getElementById(`fmt-${fmt}`);
-      if (activeBtn) {
-        activeBtn.classList.add('bg-gold-400', 'text-obsidian-950');
-        activeBtn.classList.remove('text-gray-400');
-      }
-      renderPrintableBill();
-    }
-
-    function renderPrintableBill() {
-      if (!activeBillEntry) return;
-      const e = activeBillEntry;
-      const s = appState.settings;
-      const printArea = document.getElementById('print-area');
-
-      // Adjust container width based on selected print format
-      printArea.className = `${currentPrintFormat} bg-white text-gray-900 rounded-xl shadow-xl font-sans transition-all`;
-      if (currentPrintFormat === 'thermal-80') {
-        printArea.style.maxWidth = '360px';
-        printArea.style.padding = '18px';
-      } else if (currentPrintFormat === 'thermal-58') {
-        printArea.style.maxWidth = '270px';
-        printArea.style.padding = '14px';
-      } else {
-        printArea.style.maxWidth = '680px';
-        printArea.style.padding = '32px';
-      }
-
-      const partsRows = (e.parts || []).map(p => `
-        <tr class="border-b border-gray-200">
-          <td class="py-1.5 pr-2">${escapeHTML(p.name)}</td>
-          <td class="py-1.5 text-center font-mono">${p.qty}</td>
-          <td class="py-1.5 text-right font-mono">${formatINR(p.rate)}</td>
-          <td class="py-1.5 text-right font-mono font-semibold">${formatINR(p.qty * p.rate)}</td>
-        </tr>
-      `).join('');
-
-      const partsSubtotal = (e.parts || []).reduce((acc, p) => acc + (p.qty * p.rate), 0);
-      const total = Number(e.grandTotal) || 0;
-      const paid = e.paymentStatus === 'Paid' ? total : (Number(e.amountPaid) || 0);
-      const balanceDue = Math.max(0, total - paid);
-
-      printArea.innerHTML = `
-        <div class="text-center border-b-2 border-dashed border-gray-400 pb-3 mb-3">
-          <h2 class="text-base sm:text-lg font-extrabold uppercase tracking-tight text-gray-900">${escapeHTML(s.bizName)}</h2>
-          <p class="text-[11px] text-gray-600">${escapeHTML(s.tagline)}</p>
-          <p class="text-[11px] text-gray-600 mt-0.5">${escapeHTML(s.address)}</p>
-          <p class="text-[11px] font-mono font-semibold text-gray-800 mt-0.5">Ph: ${escapeHTML(s.phone)}</p>
-        </div>
-
-        <div class="flex justify-between text-[11px] mb-2">
-          <div>
-            <div><span class="text-gray-500">Bill No:</span> <strong class="font-mono">${escapeHTML(e.billNo)}</strong></div>
-            <div><span class="text-gray-500">Date:</span> <strong>${formatIndianDate(e.date)}</strong></div>
-          </div>
-          <div class="text-right">
-            <div><span class="text-gray-500">Tech:</span> <strong>${escapeHTML(e.technician)}</strong></div>
-            <div><span class="text-gray-500">Status:</span> <strong>${escapeHTML(e.paymentStatus)}</strong></div>
-          </div>
-        </div>
-
-        <div class="bg-gray-100 rounded-lg p-2.5 text-[11px] mb-3 border border-gray-200">
-          <div class="font-bold text-gray-900">Customer: ${escapeHTML(e.customerName)}</div>
-          <div class="text-gray-700 font-mono">Mobile: ${escapeHTML(e.customerPhone)} ${e.area ? '| ' + escapeHTML(e.area) : ''}</div>
-          <div class="text-gray-700 mt-0.5">Unit: <strong>${escapeHTML(e.brand)}</strong> (${escapeHTML(e.serviceType)})</div>
-          ${e.tds ? `<div class="text-gray-700 font-mono">Water TDS: ${escapeHTML(e.tds)}</div>` : ''}
-        </div>
-
-        <table class="w-full text-[11px] border-collapse mb-3">
-          <thead>
-            <tr class="border-y border-gray-800 text-gray-900 font-bold">
-              <th class="py-1.5 text-left">Item / Service</th>
-              <th class="py-1.5 text-center">Qty</th>
-              <th class="py-1.5 text-right">Rate</th>
-              <th class="py-1.5 text-right">Amt</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${partsRows}
-            <tr class="border-b border-gray-200">
-              <td class="py-1.5 pr-2">Service & Technician Labor</td>
-              <td class="py-1.5 text-center font-mono">1</td>
-              <td class="py-1.5 text-right font-mono">${formatINR(e.laborCharge)}</td>
-              <td class="py-1.5 text-right font-mono font-semibold">${formatINR(e.laborCharge)}</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div class="space-y-1 text-[11px] border-t border-gray-400 pt-2">
-          <div class="flex justify-between text-gray-600">
-            <span>Parts + Service Subtotal</span>
-            <span class="font-mono">${formatINR(partsSubtotal + (Number(e.laborCharge) || 0))}</span>
-          </div>
-          ${Number(e.discount) > 0 ? `
-            <div class="flex justify-between text-gray-700">
-              <span>Discount</span>
-              <span class="font-mono">-${formatINR(e.discount)}</span>
-            </div>
-          ` : ''}
-          <div class="flex justify-between text-sm font-extrabold text-gray-900 border-y-2 border-gray-900 py-1.5 my-1">
-            <span>GRAND TOTAL</span>
-            <span class="font-mono">${formatINR(total)}</span>
-          </div>
-          <div class="flex justify-between text-gray-700">
-            <span>Payment Mode: <strong>${escapeHTML(e.paymentMode)}</strong></span>
-            <span>Paid: <strong class="font-mono">${formatINR(paid)}</strong></span>
-          </div>
-          ${balanceDue > 0 ? `
-            <div class="flex justify-between font-bold text-gray-900">
-              <span>Balance Due</span>
-              <span class="font-mono">${formatINR(balanceDue)}</span>
-            </div>
-          ` : ''}
-        </div>
-
-        ${e.notes ? `<p class="text-[10px] text-gray-600 italic mt-2.5">Note: ${escapeHTML(e.notes)}</p>` : ''}
-
-        <div class="text-center border-t border-dashed border-gray-400 mt-3 pt-2.5 text-[10px] text-gray-600">
-          ${s.upiId ? `<div class="font-mono font-semibold text-gray-800 mb-1">UPI ID: ${escapeHTML(s.upiId)}</div>` : ''}
-          <p>${escapeHTML(s.footerNote)}</p>
-        </div>
-      `;
-
-      // Configure WhatsApp Bill Summary Link
-      const cleanPhone = (e.customerPhone || '').replace(/\D/g, '');
-      const waPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
-      const waText = [
-        `*${s.bizName}* — Service Invoice`,
-        `Bill No: *${e.billNo}* | Date: ${formatIndianDate(e.date)}`,
-        `Customer: ${e.customerName}`,
-        `Service: ${e.serviceType} (${e.brand})`,
-        e.tds ? `Water TDS: ${e.tds}` : '',
-        `Total Amount: *${formatINR(total)}*`,
-        `Status: *${e.paymentStatus}* (${e.paymentMode})`,
-        balanceDue > 0 ? `Balance Due: *${formatINR(balanceDue)}*` : '',
-        s.upiId ? `UPI ID: ${s.upiId}` : '',
-        `Thank you for choosing pure water!`
-      ].filter(Boolean).join('\n');
-
-      const waLink = document.getElementById('whatsapp-share-link');
-      waLink.href = waPhone
-        ? `https://wa.me/${waPhone}?text=${encodeURIComponent(waText)}`
-        : `https://wa.me/?text=${encodeURIComponent(waText)}`;
-    }
-
-    // =========================================================================
-    // INITIALIZATION ON LOAD
     // =========================================================================
     // BILL / RECEIPT MODAL, EXECUTIVE A4 & THERMAL DESIGN, PDF & WHATSAPP SHARE
     // =========================================================================
@@ -2676,11 +3462,153 @@
     // =========================================================================
     // INITIALIZATION ON LOAD
     // =========================================================================
+    // INITIALIZATION ON LOAD (RESTORE SESSION OR SHOW LOGIN PORTAL)
+    // =========================================================================
+    window.populateWorkEntryDropdowns = populateWorkEntryDropdowns;
+    window.addSelectedCatalogPart = addSelectedCatalogPart;
+    window.addCustomPartRow = addCustomPartRow;
+    window.updateLineItem = updateLineItem;
+    window.removeLineItem = removeLineItem;
+    window.handlePaymentStatusChange = handlePaymentStatusChange;
+    window.recalculateBillTotals = recalculateBillTotals;
+    window.saveWorkEntry = saveWorkEntry;
+    window.editWorkEntry = editWorkEntry;
+    window.resetWorkEntryForm = resetWorkEntryForm;
+    window.renderCatalog = renderCatalog;
+    window.saveCatalogItem = saveCatalogItem;
+    window.editCatalogItem = editCatalogItem;
+    window.resetCatalogForm = resetCatalogForm;
+    window.deleteCatalogItem = deleteCatalogItem;
+    window.renderExpenses = renderExpenses;
+    window.addExpense = addExpense;
+    window.deleteExpense = deleteExpense;
+    window.adminSetExactExpiryDate = adminSetExactExpiryDate;
+    window.undoLastAdminAction = undoLastAdminAction;
+
     window.addEventListener('DOMContentLoaded', () => {
-      updateHeaderBranding();
-      populateWorkEntryDropdowns();
-      switchTab('dashboard');
+      accountsStore = loadAccountsStore();
+      const savedSessionUserId = localStorage.getItem(SESSION_KEY);
+      if (savedSessionUserId) {
+        const activeUser = accountsStore.users.find(u => u.id === savedSessionUserId);
+        if (activeUser) {
+          initializeAuthenticatedUser(activeUser);
+          return;
+        }
+      }
+      // Show Login / Self-Registration Portal
+      document.getElementById('auth-screen').classList.remove('hidden');
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('lock-screen').classList.add('hidden');
     });
+
+    // =========================================================================
+    // PROGRESSIVE WEB APP (PWA) SERVICE WORKER & INSTALL PROMPT
+    // =========================================================================
+    // PROGRESSIVE WEB APP (PWA) SERVICE WORKER, PNG ICON GENERATOR & INSTALL
+    // =========================================================================
+    let deferredInstallPrompt = null;
+
+    // Edge & Chrome require real PNG icons (192x192 & 512x512) to unlock the native "Install App" prompt.
+    // This generates crisp PNG icons automatically from canvas and attaches a dynamic manifest!
+    function setupDynamicPWAManifestWithPNG() {
+      try {
+        const makePngIcon = (size) => {
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+
+          // Obsidian background
+          const bg = ctx.createLinearGradient(0, 0, size, size);
+          bg.addColorStop(0, '#14161c');
+          bg.addColorStop(1, '#070709');
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, size, size);
+
+          // Gold border ring
+          ctx.strokeStyle = '#d4af37';
+          ctx.lineWidth = size * 0.03;
+          ctx.beginPath();
+          ctx.arc(size / 2, size / 2, size * 0.38, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Gold Monogram Text
+          ctx.fillStyle = '#f3e5ab';
+          ctx.font = `900 ${Math.round(size * 0.24)}px Inter, Arial, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('RO', size / 2, size * 0.46);
+
+          ctx.fillStyle = '#d4af37';
+          ctx.font = `700 ${Math.round(size * 0.08)}px Inter, Arial, sans-serif`;
+          ctx.fillText('LEDGER', size / 2, size * 0.66);
+
+          return canvas.toDataURL('image/png');
+        };
+
+        const icon192 = makePngIcon(192);
+        const icon512 = makePngIcon(512);
+
+        const dynamicManifest = {
+          name: 'AquaLedger Gold — RO Service Accounting & POS Billing',
+          short_name: 'AquaLedger',
+          description: 'RO Water Purifier Service Accounting, Technician Daily Work Log & POS Billing.',
+          start_url: window.location.origin + window.location.pathname,
+          scope: window.location.origin + '/',
+          display: 'standalone',
+          background_color: '#0a0a0c',
+          theme_color: '#d4af37',
+          icons: [
+            { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+            { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+          ]
+        };
+
+        const blob = new Blob([JSON.stringify(dynamicManifest)], { type: 'application/manifest+json' });
+        const manifestURL = URL.createObjectURL(blob);
+        let linkEl = document.querySelector('link[rel="manifest"]');
+        if (!linkEl) {
+          linkEl = document.createElement('link');
+          linkEl.rel = 'manifest';
+          document.head.appendChild(linkEl);
+        }
+        linkEl.href = manifestURL;
+      } catch (err) {
+        console.warn('Dynamic PNG manifest fallback:', err);
+      }
+    }
+
+    setupDynamicPWAManifestWithPNG();
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.warn('Service Worker registration skipped:', err);
+        });
+      });
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const installBtn = document.getElementById('btn-install-pwa');
+      if (installBtn) installBtn.classList.remove('hidden');
+    });
+
+    async function triggerPWAInstall() {
+      if (!deferredInstallPrompt) {
+        showToast('In Microsoft Edge, click the 3 dots (⋯) → Apps → "Install this site as an app".');
+        return;
+      }
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === 'accepted') {
+        showToast('AquaLedger Gold installed on your device!');
+      }
+      deferredInstallPrompt = null;
+      const installBtn = document.getElementById('btn-install-pwa');
+      if (installBtn) installBtn.classList.add('hidden');
+    }
   </script>
 </body>
 </html>
