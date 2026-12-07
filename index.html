@@ -56,20 +56,10 @@
             if (envCfg && envCfg.apiKey) {
               firebaseConfig = envCfg;
             }
-          } else {
-            const savedCustomCfg = localStorage.getItem('aqualedger_custom_firebase_cfg');
-            if (savedCustomCfg) {
-              const parsedCustom = JSON.parse(savedCustomCfg);
-              if (parsedCustom && parsedCustom.apiKey) {
-                firebaseConfig = parsedCustom;
-              }
-            }
           }
 
-          if (!firebaseConfig || !firebaseConfig.apiKey) {
-            this.updateCloudBadge(false);
-            return false;
-          }
+          // Clear any old cached override so DEFAULT_FIREBASE_CONFIG always connects cleanly
+          localStorage.removeItem('aqualedger_custom_firebase_cfg');
 
           // Re-initialize cleanly if an app instance already exists
           const existingApps = getApps();
@@ -81,29 +71,41 @@
           this.auth = getAuth(app);
           this.db = getFirestore(app);
 
-          // Authenticate first before any Firestore read/write
-          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-            await signInWithCustomToken(this.auth, __initial_auth_token);
-          } else {
-            await signInAnonymously(this.auth);
+          // Authenticate first before any Firestore read/write (falls back gracefully if Anonymous Auth isn't toggled yet)
+          try {
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+              await signInWithCustomToken(this.auth, __initial_auth_token);
+            } else {
+              await signInAnonymously(this.auth);
+            }
+
+            await new Promise((resolve) => {
+              const unsub = onAuthStateChanged(this.auth, (u) => {
+                if (u) {
+                  this.user = u;
+                  unsub();
+                  resolve(u);
+                }
+              });
+            });
+          } catch (authErr) {
+            console.warn('Anonymous auth not enabled yet, attempting direct Firestore test:', authErr?.code || authErr);
+            this.user = { uid: 'guest_device' };
           }
 
-          await new Promise((resolve) => {
-            const unsub = onAuthStateChanged(this.auth, (u) => {
-              if (u) {
-                this.user = u;
-                unsub();
-                resolve(u);
-              }
-            });
-          });
+          // Verify Firestore read/write access immediately so badge accurately reflects Cloud Sync
+          await getDoc(this.getAccountsDocRef());
 
           this.ready = true;
           this.updateCloudBadge(true);
           this.listenToAccountsCloud();
+          if (window.currentUser?.id) {
+            this.listenToWorkspaceCloud(window.currentUser.id);
+          }
           return true;
         } catch (err) {
           console.error('Firebase initialization error:', err);
+          this.ready = false;
           this.updateCloudBadge(false);
           return false;
         }
@@ -1724,29 +1726,6 @@
             <i class="fa-solid fa-rotate-left"></i>
             <span id="btn-admin-undo-label">Undo Last Change</span>
           </button>
-        </div>
-
-        <!-- Cloud Storage Setup (Pre-connected to billing-software-9f6c5, customizable anytime) -->
-        <div class="p-4 rounded-2xl bg-obsidian-950 border border-gold-400/30 space-y-3">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h3 class="text-sm font-bold text-gold-300 flex items-center gap-2">
-                <i class="fa-solid fa-cloud-arrow-up"></i>
-                <span>Cloud Storage Connection (Project: billing-software-9f6c5)</span>
-              </h3>
-              <p class="text-[11px] text-gray-400">Connected automatically to your Firebase project. You can also paste an alternate <code class="text-gold-200">firebaseConfig</code> below if needed.</p>
-            </div>
-            <span id="admin-cloud-status-text" class="text-[11px] font-mono font-bold text-emerald-400">Status: Checking...</span>
-          </div>
-          <textarea id="admin-firebase-cfg-input" rows="3" placeholder='{"apiKey": "AIzaSy...", "authDomain": "your-app.firebaseapp.com", "projectId": "your-app", ...}' class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-xs font-mono"></textarea>
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="saveAndConnectFirebaseConfig()" class="px-4 py-2 rounded-xl gold-gradient-bg text-xs font-bold transition">
-              Save & Reconnect Cloud Storage
-            </button>
-            <button type="button" onclick="clearCustomFirebaseConfig()" class="px-3 py-2 rounded-xl bg-obsidian-800 hover:bg-obsidian-700 text-gray-300 border border-gray-700 text-xs transition">
-              Use Default Project Config
-            </button>
-          </div>
         </div>
 
         <!-- Pending Shop Setting Change Requests -->
@@ -4642,20 +4621,6 @@
       updateAdminRequestBadge();
       updateAdminUndoButton();
 
-      const cfgInput = document.getElementById('admin-firebase-cfg-input');
-      const statusTxt = document.getElementById('admin-cloud-status-text');
-      if (cfgInput && !cfgInput.value) {
-        cfgInput.value = localStorage.getItem('aqualedger_custom_firebase_cfg') || '';
-      }
-      if (statusTxt) {
-        statusTxt.textContent = window.__firebaseBridge?.ready
-          ? 'Status: Connected & Syncing (billing-software-9f6c5)'
-          : 'Status: Offline / Check Firestore Rules';
-        statusTxt.className = window.__firebaseBridge?.ready
-          ? 'text-[11px] font-mono font-bold text-emerald-400'
-          : 'text-[11px] font-mono font-bold text-amber-300';
-      }
-
       const reqList = document.getElementById('admin-requests-list');
       const usersWithReqs = accountsStore.users.filter(u => u.role !== 'admin' && u.pendingSettingsRequest);
 
@@ -4812,54 +4777,6 @@
       saveAccountsStore();
       renderAdminPanel();
       showToast(`Rejected setting change request for ${userId}.`);
-    }
-
-    async function saveAndConnectFirebaseConfig() {
-      const raw = (document.getElementById('admin-firebase-cfg-input')?.value || '').trim();
-      if (!raw) {
-        showToast('Please paste your firebaseConfig JSON object first.', 'error');
-        return;
-      }
-      try {
-        const normalized = raw
-          .replace(/\/\/.*$/gm, '')
-          .replace(/^[^{]*/, '')
-          .replace(/[^}]*$/, '')
-          .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
-          .replace(/'/g, '"')
-          .replace(/,\s*}/g, '}');
-        const parsed = JSON.parse(normalized);
-        if (!parsed.apiKey || !parsed.projectId) {
-          showToast('Invalid config: apiKey and projectId are required.', 'error');
-          return;
-        }
-        localStorage.setItem('aqualedger_custom_firebase_cfg', JSON.stringify(parsed));
-        showToast('Cloud config saved! Connecting to Firestore...');
-        const ok = await window.__firebaseBridge.init();
-        if (ok && currentUser) {
-          await window.__firebaseBridge.saveAccountsToCloud(accountsStore);
-          await window.__firebaseBridge.saveWorkspaceToCloud(currentUser.id, appState);
-          window.__firebaseBridge.listenToWorkspaceCloud(currentUser.id);
-          renderAdminPanel();
-          showToast('Cloud Storage Connected & Synced!');
-        } else {
-          showToast('Could not connect. Ensure Anonymous Auth & Firestore are enabled in Firebase Console.', 'error');
-        }
-      } catch (err) {
-        showToast('Invalid JSON format. Copy the { apiKey: ... } object from Firebase Console.', 'error');
-      }
-    }
-
-    async function clearCustomFirebaseConfig() {
-      localStorage.removeItem('aqualedger_custom_firebase_cfg');
-      const cfgInput = document.getElementById('admin-firebase-cfg-input');
-      if (cfgInput) cfgInput.value = '';
-      if (window.__firebaseBridge) {
-        await window.__firebaseBridge.init();
-        if (currentUser) window.__firebaseBridge.listenToWorkspaceCloud(currentUser.id);
-      }
-      renderAdminPanel();
-      showToast('Reverted to default project config (billing-software-9f6c5).');
     }
 
     // =========================================================================
