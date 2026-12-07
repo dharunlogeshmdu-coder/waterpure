@@ -58,10 +58,8 @@
             }
           }
 
-          // Clear any old cached override so DEFAULT_FIREBASE_CONFIG always connects cleanly
           localStorage.removeItem('aqualedger_custom_firebase_cfg');
 
-          // Re-initialize cleanly if an app instance already exists
           const existingApps = getApps();
           if (existingApps.length > 0) {
             await Promise.all(existingApps.map(a => deleteApp(a)));
@@ -71,7 +69,6 @@
           this.auth = getAuth(app);
           this.db = getFirestore(app);
 
-          // Authenticate first before any Firestore read/write (falls back gracefully if Anonymous Auth isn't toggled yet)
           try {
             if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
               await signInWithCustomToken(this.auth, __initial_auth_token);
@@ -89,11 +86,10 @@
               });
             });
           } catch (authErr) {
-            console.warn('Anonymous auth not enabled yet, attempting direct Firestore test:', authErr?.code || authErr);
+            console.warn('Anonymous auth fallback to guest_device:', authErr?.code || authErr);
             this.user = { uid: 'guest_device' };
           }
 
-          // Verify Firestore read/write access immediately so badge accurately reflects Cloud Sync
           await getDoc(this.getAccountsDocRef());
 
           this.ready = true;
@@ -140,10 +136,20 @@
           (snap) => {
             if (snap.exists() && snap.data()?.payload) {
               const cloudAccounts = JSON.parse(snap.data().payload);
+              const localAccounts = window.loadAccountsStore ? window.loadAccountsStore() : window.accountsStore;
+              if (localAccounts && Array.isArray(localAccounts.users)) {
+                const cloudIds = new Set((cloudAccounts.users || []).map(u => u.id));
+                const localOnlyUsers = localAccounts.users.filter(u => !cloudIds.has(u.id));
+                if (localOnlyUsers.length > 0) {
+                  cloudAccounts.users = [...(cloudAccounts.users || []), ...localOnlyUsers];
+                  cloudAccounts.nextUserSeq = Math.max(cloudAccounts.nextUserSeq || 1002, localAccounts.nextUserSeq || 1002);
+                  this.saveAccountsToCloud(cloudAccounts);
+                }
+              }
               window.accountsStore = cloudAccounts;
-              localStorage.setItem(window.ACCOUNTS_KEY, snap.data().payload);
+              localStorage.setItem(window.ACCOUNTS_KEY, JSON.stringify(cloudAccounts));
               if (window.currentUser?.role === 'admin' && !document.getElementById('tab-admin')?.classList.contains('hidden')) {
-                window.renderAdminPanel();
+                window.renderAdminPanel(true);
               }
             } else if (window.accountsStore) {
               this.saveAccountsToCloud(window.accountsStore);
@@ -151,6 +157,22 @@
           },
           (err) => console.error('Accounts snapshot error:', err)
         );
+      },
+
+      async fetchAccountsOnce() {
+        if (!this.ready || !this.user) return null;
+        try {
+          const snap = await getDoc(this.getAccountsDocRef());
+          if (snap.exists() && snap.data()?.payload) {
+            const cloudAccounts = JSON.parse(snap.data().payload);
+            window.accountsStore = cloudAccounts;
+            localStorage.setItem(window.ACCOUNTS_KEY, JSON.stringify(cloudAccounts));
+            return cloudAccounts;
+          }
+        } catch (err) {
+          console.error('Error fetching cloud accounts:', err);
+        }
+        return null;
       },
 
       async saveAccountsToCloud(storeObj) {
@@ -218,10 +240,6 @@
         return null;
       }
     };
-
-    window.addEventListener('DOMContentLoaded', () => {
-      window.__firebaseBridge.init();
-    });
   </script>
 
   <!-- html2pdf.js (Direct PDF Generation & WhatsApp File Sharing) -->
@@ -263,7 +281,6 @@
   </script>
 
   <style>
-    /* Custom Obsidian & Brushed Gold Styling */
     body {
       background-color: #0a0a0c;
       color: #f3f4f6;
@@ -315,7 +332,6 @@
       color: #6b7280;
     }
 
-    /* Custom Scrollbar */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -338,7 +354,6 @@
       scrollbar-width: none;
     }
 
-    /* Print Styles - Clean Thermal & A4 Invoice Output */
     @media print {
       body * {
         visibility: hidden;
@@ -388,7 +403,6 @@
     <div class="pointer-events-none absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-emerald-500/10 blur-3xl"></div>
 
     <div class="luxury-card rounded-3xl max-w-xl w-full p-6 sm:p-8 border-gold-400/40 relative z-10 shadow-2xl space-y-5">
-      <!-- Shop Header on Booking Page -->
       <div class="flex items-start justify-between gap-3 border-b border-gold-400/20 pb-4">
         <div class="flex items-center gap-3">
           <div class="w-12 h-12 rounded-2xl gold-gradient-bg flex items-center justify-center font-extrabold text-xl shadow-lg shadow-gold-400/20 shrink-0">
@@ -407,7 +421,6 @@
         </button>
       </div>
 
-      <!-- Customer Booking Form -->
       <form id="cust-booking-form" onsubmit="submitCustomerBookingForm(event)" class="space-y-4">
         <div id="cb-renewal-context-banner" class="hidden p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center justify-between gap-2">
           <div>
@@ -448,7 +461,6 @@
           </div>
         </div>
 
-        <!-- Live GPS Location Capture Box -->
         <div class="p-3.5 rounded-2xl bg-obsidian-950 border border-sky-500/30 space-y-2.5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
@@ -489,7 +501,6 @@
         </div>
       </form>
 
-      <!-- Booking Confirmation Screen (Shown after customer submits) -->
       <div id="cust-booking-success" class="hidden space-y-4 text-center py-3">
         <div class="w-16 h-16 mx-auto rounded-full bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 text-3xl">
           <i class="fa-solid fa-circle-check"></i>
@@ -544,7 +555,6 @@
     <div class="pointer-events-none absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-gold-500/10 blur-3xl"></div>
 
     <div class="luxury-card rounded-3xl max-w-xl w-full p-6 sm:p-8 border-gold-400/35 relative z-10 shadow-2xl">
-      <!-- Portal Header -->
       <div class="text-center mb-6">
         <div class="w-14 h-14 mx-auto rounded-2xl gold-gradient-bg flex items-center justify-center font-extrabold text-xl tracking-tighter shadow-lg shadow-gold-400/20 mb-3">
           <i class="fa-solid fa-droplet text-obsidian-950 text-2xl"></i>
@@ -553,7 +563,6 @@
         <p class="text-xs sm:text-sm text-gray-400 mt-1">RO Purifier Service Accounting, Automated Reminders & POS Billing</p>
       </div>
 
-      <!-- Mode Switcher Tabs -->
       <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-obsidian-950 border border-gray-800 mb-6">
         <button type="button" id="auth-tab-login" onclick="switchAuthMode('login')" class="py-2.5 rounded-lg text-xs sm:text-sm font-bold gold-gradient-bg transition">
           User / Admin Login
@@ -563,7 +572,6 @@
         </button>
       </div>
 
-      <!-- LOGIN FORM -->
       <form id="login-form" onsubmit="handleUserLogin(event)" class="space-y-4">
         <div>
           <label class="block text-xs font-medium text-gray-300 mb-1.5">Login ID or Registered Email *</label>
@@ -591,7 +599,6 @@
         </div>
       </form>
 
-      <!-- SELF-REGISTRATION FORM -->
       <form id="register-form" onsubmit="handleUserRegister(event)" class="hidden space-y-3.5">
         <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-300 flex items-center gap-2.5">
           <i class="fa-solid fa-gift text-emerald-400 text-base"></i>
@@ -635,7 +642,6 @@
         </button>
       </form>
 
-      <!-- Auto-Generated ID Confirmation Banner -->
       <div id="reg-success-box" class="hidden space-y-4 text-center py-2">
         <div class="w-14 h-14 mx-auto rounded-full bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 text-2xl">
           <i class="fa-solid fa-circle-check"></i>
@@ -726,7 +732,6 @@
   <header class="sticky top-0 z-30 bg-obsidian-900/95 backdrop-blur-md border-b border-gold-400/20">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex items-center justify-between h-16 sm:h-20">
-        <!-- Brand & Dynamic Monogram Logo -->
         <div class="flex items-center gap-3.5">
           <div id="brand-monogram" class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl gold-gradient-bg flex items-center justify-center font-extrabold text-lg sm:text-xl tracking-tighter shadow-lg shadow-gold-400/20 border border-gold-100/40 select-none">
             AP
@@ -746,21 +751,17 @@
           </div>
         </div>
 
-        <!-- Right Quick Info, Subscription Expiry Badge & Logout -->
         <div class="flex items-center gap-2 sm:gap-3">
-          <!-- Install PWA App Button -->
           <button id="btn-install-pwa" type="button" onclick="triggerPWAInstall()" class="hidden px-3 py-2 sm:py-2.5 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gold-300 border border-gold-400/35 text-xs font-semibold flex items-center gap-1.5 transition" title="Install as Mobile / Desktop App">
             <i class="fa-solid fa-mobile-screen-button text-gold-400"></i>
             <span class="hidden lg:inline">Install App</span>
           </button>
 
-          <!-- Live Cloud Sync Status Badge -->
           <span id="cloud-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35" title="Real-time Cloud Storage Status">
             <i class="fa-solid fa-cloud text-amber-400"></i>
             <span class="hidden sm:inline">Connecting...</span>
           </span>
 
-          <!-- Trial / Subscription Expiry Pill -->
           <div id="header-expiry-badge" class="hidden md:flex flex-col items-end text-right px-3 py-1 rounded-xl bg-obsidian-950 border border-gold-400/25">
             <span id="header-expiry-date" class="text-[11px] font-mono font-bold text-gold-300">Exp: --/--/----</span>
             <span id="header-remaining-days" class="text-[10px] font-semibold text-emerald-400">7 days left</span>
@@ -779,13 +780,11 @@
         </div>
       </div>
 
-      <!-- Mobile Expiry Strip -->
       <div id="mobile-expiry-strip" class="md:hidden flex items-center justify-between px-3 py-1.5 mb-2 rounded-lg bg-obsidian-950 border border-gold-400/20 text-[11px]">
         <span id="mobile-user-id-text" class="font-mono text-gold-300 font-semibold">ID: RO-1001</span>
         <span id="mobile-expiry-text" class="font-mono text-emerald-400 font-semibold">Exp: --/--/---- (7d left)</span>
       </div>
 
-      <!-- Navigation Tabs -->
       <nav class="flex items-center gap-1 sm:gap-2 overflow-x-auto pb-2.5 pt-1 no-scrollbar" aria-label="Primary Navigation">
         <button data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-tab active flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition">
           <i class="fa-solid fa-chart-line"></i>
@@ -834,9 +833,7 @@
          =================================================================== -->
     <section id="tab-dashboard" class="tab-panel space-y-6">
 
-      <!-- KPI Summary Cards (2-Column Grid on Mobile, 5-Column on Desktop, Clickable Drill-Down) -->
       <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
-        <!-- Today's Collection -->
         <div onclick="openKpiDrilldown('today-collection')" role="button" tabindex="0" class="luxury-card luxury-card-hover rounded-2xl p-3.5 sm:p-5 relative overflow-hidden cursor-pointer group">
           <div class="flex items-center justify-between mb-1.5 sm:mb-2">
             <span class="text-[10px] sm:text-xs font-medium uppercase tracking-wider text-gray-400 group-hover:text-emerald-300 transition">Today's Collection</span>
@@ -851,7 +848,6 @@
           </div>
         </div>
 
-        <!-- Today's Work Entries -->
         <div onclick="openKpiDrilldown('today-work')" role="button" tabindex="0" class="luxury-card luxury-card-hover rounded-2xl p-3.5 sm:p-5 cursor-pointer group">
           <div class="flex items-center justify-between mb-1.5 sm:mb-2">
             <span class="text-[10px] sm:text-xs font-medium uppercase tracking-wider text-gray-400 group-hover:text-gold-300 transition">Today's Work Logs</span>
@@ -866,7 +862,6 @@
           </div>
         </div>
 
-        <!-- Pending Customer Dues -->
         <div onclick="openKpiDrilldown('pending-dues')" role="button" tabindex="0" class="luxury-card luxury-card-hover rounded-2xl p-3.5 sm:p-5 cursor-pointer group">
           <div class="flex items-center justify-between mb-1.5 sm:mb-2">
             <span class="text-[10px] sm:text-xs font-medium uppercase tracking-wider text-gray-400 group-hover:text-amber-300 transition">Pending Dues</span>
@@ -881,7 +876,6 @@
           </div>
         </div>
 
-        <!-- Monthly Revenue -->
         <div onclick="openKpiDrilldown('month-revenue')" role="button" tabindex="0" class="luxury-card luxury-card-hover rounded-2xl p-3.5 sm:p-5 cursor-pointer group">
           <div class="flex items-center justify-between mb-1.5 sm:mb-2">
             <span class="text-[10px] sm:text-xs font-medium uppercase tracking-wider text-gray-400 group-hover:text-sky-300 transition">Month Revenue</span>
@@ -896,7 +890,6 @@
           </div>
         </div>
 
-        <!-- Net Cash / Profit -->
         <div onclick="openKpiDrilldown('net-cash')" role="button" tabindex="0" class="col-span-2 lg:col-span-1 luxury-card luxury-card-hover rounded-2xl p-3.5 sm:p-5 border-gold-400/35 cursor-pointer group">
           <div class="flex items-center justify-between mb-1.5 sm:mb-2">
             <span class="text-[10px] sm:text-xs font-medium uppercase tracking-wider text-gold-300">Net Cash in Hand</span>
@@ -912,7 +905,7 @@
         </div>
       </div>
 
-      <!-- Automated Service Reminder & Awaiting Customer Bookings Card on Dashboard -->
+      <!-- Automated Service Reminder & Awaiting Customer Bookings Card -->
       <div id="dashboard-reminder-alert-card" class="luxury-card rounded-2xl p-4 sm:p-5 border-amber-500/35 bg-gradient-to-r from-obsidian-800 via-obsidian-800 to-amber-950/20">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div class="flex items-start gap-3.5">
@@ -947,7 +940,6 @@
           </div>
         </div>
 
-        <!-- Awaiting Customer Bookings List on Dashboard (Submitted online via WhatsApp booking link) -->
         <div id="dash-incoming-bookings-strip" class="hidden mt-4 pt-4 border-t border-emerald-500/30 space-y-3">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div class="flex items-center gap-2">
@@ -964,7 +956,6 @@
           <div id="dash-incoming-bookings-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
         </div>
 
-        <!-- Compact Quick List of Due Today / Overdue Customers on Dashboard -->
         <div id="dash-due-customers-strip" class="hidden mt-4 pt-3.5 border-t border-gold-400/15 grid grid-cols-1 md:grid-cols-3 gap-2.5"></div>
       </div>
 
@@ -1017,7 +1008,6 @@
           </div>
         </div>
 
-        <!-- Responsive Work & Bills Table -->
         <div class="overflow-x-auto rounded-xl border border-gold-400/15">
           <table class="w-full text-left border-collapse">
             <thead>
@@ -1047,7 +1037,6 @@
          =================================================================== -->
     <section id="tab-work-entry" class="tab-panel hidden space-y-6">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- Left Column: Work Entry & Parts Form -->
         <div class="lg:col-span-8 space-y-5">
           <div class="luxury-card rounded-2xl p-5 sm:p-6 space-y-5">
             <div class="flex items-center justify-between border-b border-gold-400/15 pb-3.5">
@@ -1063,7 +1052,6 @@
             <input type="hidden" id="entry-edit-id" value="" />
             <input type="hidden" id="entry-linked-booking-id" value="" />
 
-            <!-- Customer & Job Metadata -->
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               <div>
                 <label class="block text-xs font-medium text-gray-300 mb-1">Service Date *</label>
@@ -1110,7 +1098,6 @@
               </div>
             </div>
 
-            <!-- Spare Parts & Consumables Used -->
             <div class="pt-3 border-t border-gold-400/15 space-y-3">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <label class="text-xs font-bold uppercase tracking-wider text-gold-300">
@@ -1146,7 +1133,6 @@
               </div>
             </div>
 
-            <!-- Technician Notes -->
             <div>
               <label class="block text-xs font-medium text-gray-300 mb-1">Work Remarks / Address / Warranty Note</label>
               <input id="entry-notes" type="text" placeholder="e.g., Replaced sediment + carbon filters, checked tank auto-cut" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
@@ -1154,7 +1140,6 @@
           </div>
         </div>
 
-        <!-- Right Column: Billing Calculation & Payment -->
         <div class="lg:col-span-4 space-y-5">
           <div class="luxury-card rounded-2xl p-5 sm:p-6 border-gold-400/35 space-y-4 sticky top-24">
             <h3 class="text-base font-bold text-white flex items-center gap-2 border-b border-gold-400/15 pb-3">
@@ -1237,7 +1222,6 @@
          =================================================================== -->
     <section id="tab-reminders" class="tab-panel hidden space-y-6">
 
-      <!-- Top Automation Engine & Sender Control Card -->
       <div class="luxury-card rounded-2xl p-5 sm:p-6 border-gold-400/35 space-y-5">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-gold-400/15 pb-4">
           <div>
@@ -1266,7 +1250,6 @@
           </div>
         </div>
 
-        <!-- Automation Settings Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div class="lg:col-span-5 space-y-3.5 p-4 rounded-2xl bg-obsidian-950 border border-gray-800">
             <div class="flex items-center justify-between">
@@ -1340,7 +1323,6 @@
         </div>
       </div>
 
-      <!-- Filter Sub-Tabs & Customer Reminders / Online Bookings List -->
       <div class="luxury-card rounded-2xl p-4 sm:p-6 space-y-4">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-1.5">
@@ -1728,7 +1710,6 @@
           </button>
         </div>
 
-        <!-- Pending Shop Setting Change Requests -->
         <div class="space-y-3">
           <h3 class="text-sm font-bold text-amber-300 flex items-center gap-2">
             <i class="fa-solid fa-bell"></i>
@@ -1792,7 +1773,6 @@
           </div>
         </div>
 
-        <!-- Customer Personalized Online Booking Link Bar -->
         <div class="p-3 rounded-xl bg-obsidian-950 border border-emerald-500/35 space-y-2">
           <div class="flex items-center justify-between gap-2">
             <label class="text-[11px] font-bold text-emerald-300 flex items-center gap-1.5">
@@ -1819,7 +1799,6 @@
           <textarea id="rem-modal-message-box" rows="6" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-xs leading-relaxed"></textarea>
         </div>
 
-        <!-- Quick Reschedule Next Service Date -->
         <div class="p-3 rounded-xl bg-obsidian-950 border border-gray-800 space-y-2">
           <label class="block text-[11px] font-bold text-gray-300">Reschedule Next Service Due Date</label>
           <div class="flex flex-wrap items-center gap-2">
@@ -2207,17 +2186,27 @@
     }
 
     function saveAccountsStore() {
+      window.accountsStore = accountsStore;
       localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accountsStore));
       if (window.__firebaseBridge?.ready) {
         window.__firebaseBridge.saveAccountsToCloud(accountsStore);
+      } else if (window.__firebaseBridge) {
+        window.__firebaseBridge.init().then((ok) => {
+          if (ok) window.__firebaseBridge.saveAccountsToCloud(accountsStore);
+        });
       }
     }
 
     function saveState() {
       if (!currentUser || !appState) return;
+      window.appState = appState;
       localStorage.setItem(getWorkspaceStorageKey(currentUser.id), JSON.stringify(appState));
       if (window.__firebaseBridge?.ready) {
         window.__firebaseBridge.saveWorkspaceToCloud(currentUser.id, appState);
+      } else if (window.__firebaseBridge) {
+        window.__firebaseBridge.init().then((ok) => {
+          if (ok) window.__firebaseBridge.saveWorkspaceToCloud(currentUser.id, appState);
+        });
       }
     }
 
@@ -2599,8 +2588,12 @@
       }
     }
 
-    function handleUserLogin(event) {
+    async function handleUserLogin(event) {
       event.preventDefault();
+      if (window.__firebaseBridge) {
+        if (!window.__firebaseBridge.ready) await window.__firebaseBridge.init();
+        await window.__firebaseBridge.fetchAccountsOnce();
+      }
       accountsStore = loadAccountsStore();
       const identifier = (document.getElementById('login-identifier')?.value || '').trim().toLowerCase();
       const password = (document.getElementById('login-password')?.value || '').trim();
@@ -2616,11 +2609,15 @@
       }
 
       localStorage.setItem(SESSION_KEY, matched.id);
-      initializeAuthenticatedUser(matched);
+      await initializeAuthenticatedUser(matched);
     }
 
-    function handleUserRegister(event) {
+    async function handleUserRegister(event) {
       event.preventDefault();
+      if (window.__firebaseBridge) {
+        if (!window.__firebaseBridge.ready) await window.__firebaseBridge.init();
+        await window.__firebaseBridge.fetchAccountsOnce();
+      }
       accountsStore = loadAccountsStore();
 
       const bizName = (document.getElementById('reg-biz-name')?.value || '').trim();
@@ -2656,7 +2653,11 @@
       };
 
       accountsStore.users.push(newUser);
-      saveAccountsStore();
+      window.accountsStore = accountsStore;
+      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accountsStore));
+      if (window.__firebaseBridge?.ready) {
+        await window.__firebaseBridge.saveAccountsToCloud(accountsStore);
+      }
 
       const initialWs = createInitialWorkspaceData({
         bizName,
@@ -2667,7 +2668,7 @@
       });
       localStorage.setItem(getWorkspaceStorageKey(newId), JSON.stringify(initialWs));
       if (window.__firebaseBridge?.ready) {
-        window.__firebaseBridge.saveWorkspaceToCloud(newId, initialWs);
+        await window.__firebaseBridge.saveWorkspaceToCloud(newId, initialWs);
       }
 
       newlyCreatedUserId = newId;
@@ -2680,18 +2681,19 @@
       document.getElementById('created-user-expiry').textContent = `${sub.expiryDateStr} (7 Days Free)`;
     }
 
-    function enterWorkspaceAfterSignup() {
+    async function enterWorkspaceAfterSignup() {
       if (!newlyCreatedUserId) return;
       accountsStore = loadAccountsStore();
       const user = accountsStore.users.find(u => u.id === newlyCreatedUserId);
       if (user) {
         localStorage.setItem(SESSION_KEY, user.id);
-        initializeAuthenticatedUser(user);
+        await initializeAuthenticatedUser(user);
       }
     }
 
-    function initializeAuthenticatedUser(user) {
+    async function initializeAuthenticatedUser(user) {
       currentUser = user;
+      window.currentUser = user;
       const sub = getSubscriptionStatus(user);
 
       document.getElementById('auth-screen').classList.add('hidden');
@@ -2710,22 +2712,35 @@
       document.getElementById('lock-screen').classList.add('hidden');
       document.getElementById('app-shell').classList.remove('hidden');
 
-      try {
-        const wsRaw = localStorage.getItem(getWorkspaceStorageKey(user.id));
-        appState = wsRaw ? JSON.parse(wsRaw) : createInitialWorkspaceData(user);
-      } catch (e) {
-        appState = createInitialWorkspaceData(user);
+      if (window.__firebaseBridge && !window.__firebaseBridge.ready) {
+        await window.__firebaseBridge.init();
       }
 
+      let cloudWs = null;
+      if (window.__firebaseBridge?.ready) {
+        cloudWs = await window.__firebaseBridge.fetchWorkspaceOnce(user.id);
+      }
+
+      if (cloudWs) {
+        appState = cloudWs;
+        localStorage.setItem(getWorkspaceStorageKey(user.id), JSON.stringify(cloudWs));
+      } else {
+        try {
+          const wsRaw = localStorage.getItem(getWorkspaceStorageKey(user.id));
+          appState = wsRaw ? JSON.parse(wsRaw) : createInitialWorkspaceData(user);
+        } catch (e) {
+          appState = createInitialWorkspaceData(user);
+        }
+        if (window.__firebaseBridge?.ready) {
+          await window.__firebaseBridge.saveWorkspaceToCloud(user.id, appState);
+        }
+      }
+
+      window.appState = appState;
       ensureWorkspaceReminderSchema();
 
-      // Subscribe to real-time Cloud Firestore updates for this shop's workspace
       if (window.__firebaseBridge?.ready) {
         window.__firebaseBridge.listenToWorkspaceCloud(user.id);
-      } else if (window.__firebaseBridge) {
-        window.__firebaseBridge.init().then((ok) => {
-          if (ok) window.__firebaseBridge.listenToWorkspaceCloud(user.id);
-        });
       }
 
       const adminTabBtn = document.getElementById('nav-tab-admin');
@@ -2741,7 +2756,6 @@
       updateHeaderBranding();
       populateWorkEntryDropdowns();
 
-      // Run full date-trigger automation check immediately upon login & every 60s
       runAutomatedServiceReminderCheck(false);
       if (autoReminderSchedulerTimer) clearInterval(autoReminderSchedulerTimer);
       autoReminderSchedulerTimer = setInterval(() => {
@@ -2758,7 +2772,9 @@
       }
       localStorage.removeItem(SESSION_KEY);
       currentUser = null;
+      window.currentUser = null;
       appState = null;
+      window.appState = null;
       document.getElementById('app-shell').classList.add('hidden');
       document.getElementById('lock-screen').classList.add('hidden');
       document.getElementById('customer-booking-portal').classList.add('hidden');
@@ -4600,7 +4616,7 @@
           window.__firebaseBridge.saveWorkspaceToCloud(snap.targetUserId, JSON.parse(snap.targetWsJson));
         }
       }
-      renderAdminPanel();
+      renderAdminPanel(true);
       showToast(`Reverted: ${snap.label}`);
     }
 
@@ -4616,7 +4632,11 @@
       }
     }
 
-    function renderAdminPanel() {
+    async function renderAdminPanel(skipCloudFetch = false) {
+      if (!skipCloudFetch && window.__firebaseBridge) {
+        if (!window.__firebaseBridge.ready) await window.__firebaseBridge.init();
+        await window.__firebaseBridge.fetchAccountsOnce();
+      }
       accountsStore = loadAccountsStore();
       updateAdminRequestBadge();
       updateAdminUndoButton();
@@ -4709,7 +4729,7 @@
         user.manualLocked = false;
       }
       saveAccountsStore();
-      renderAdminPanel();
+      renderAdminPanel(true);
       showToast(`Updated expiry for ${userId} to ${formatIndianDate(inputEl.value)}.`);
     }
 
@@ -4721,7 +4741,7 @@
       user.expiresAt = base + days * 24 * 60 * 60 * 1000;
       user.manualLocked = false;
       saveAccountsStore();
-      renderAdminPanel();
+      renderAdminPanel(true);
       showToast(`Extended ${userId} by ${days} days.`);
     }
 
@@ -4731,7 +4751,7 @@
       pushAdminUndoSnapshot(`${user.manualLocked ? 'Unlock' : 'Lock'} ${userId}`);
       user.manualLocked = !user.manualLocked;
       saveAccountsStore();
-      renderAdminPanel();
+      renderAdminPanel(true);
       showToast(`${userId} is now ${user.manualLocked ? 'LOCKED' : 'UNLOCKED'}.`);
     }
 
@@ -4765,7 +4785,7 @@
 
       user.pendingSettingsRequest = null;
       saveAccountsStore();
-      renderAdminPanel();
+      renderAdminPanel(true);
       showToast(`Approved setting changes for ${userId}!`);
     }
 
@@ -4775,7 +4795,7 @@
       pushAdminUndoSnapshot(`Reject settings ${userId}`);
       user.pendingSettingsRequest = null;
       saveAccountsStore();
-      renderAdminPanel();
+      renderAdminPanel(true);
       showToast(`Rejected setting change request for ${userId}.`);
     }
 
@@ -5019,10 +5039,22 @@
     // =========================================================================
     // INITIALIZATION, CROSS-TAB SYNC & PWA SUPPORT
     // =========================================================================
+    window.ACCOUNTS_KEY = ACCOUNTS_KEY;
+    window.accountsStore = accountsStore;
+    window.loadAccountsStore = loadAccountsStore;
+    window.getWorkspaceStorageKey = getWorkspaceStorageKey;
+    window.renderAdminPanel = renderAdminPanel;
+    window.renderDashboard = renderDashboard;
+    window.renderRemindersTab = renderRemindersTab;
+    window.ensureWorkspaceReminderSchema = ensureWorkspaceReminderSchema;
+    window.updateHeaderBranding = updateHeaderBranding;
+    window.updateReminderBadgesAndDashboardWidget = updateReminderBadgesAndDashboardWidget;
+
     window.addEventListener('storage', (e) => {
       if (currentUser && e.key === getWorkspaceStorageKey(currentUser.id) && e.newValue) {
         try {
           appState = JSON.parse(e.newValue);
+          window.appState = appState;
           ensureWorkspaceReminderSchema();
           updateReminderBadgesAndDashboardWidget();
           if (!document.getElementById('tab-reminders').classList.contains('hidden')) {
@@ -5049,8 +5081,13 @@
       }
     });
 
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
+      if (window.__firebaseBridge) {
+        await window.__firebaseBridge.init();
+        await window.__firebaseBridge.fetchAccountsOnce();
+      }
       accountsStore = loadAccountsStore();
+      window.accountsStore = accountsStore;
 
       // Check if opened via Customer Technician Booking Link (?book=1... or #book=1...)
       const searchStr = window.location.search || (window.location.hash.includes('book=1') ? '?' + window.location.hash.replace(/^#/, '') : '');
@@ -5059,8 +5096,9 @@
         const savedId = localStorage.getItem(SESSION_KEY);
         if (savedId) {
           currentUser = accountsStore.users.find(u => u.id === savedId) || null;
+          window.currentUser = currentUser;
         }
-        openCustomerBookingPortalFromParams(urlParams, false);
+        await openCustomerBookingPortalFromParams(urlParams, false);
         return;
       }
 
@@ -5068,7 +5106,7 @@
       if (savedSessionUserId) {
         const activeUser = accountsStore.users.find(u => u.id === savedSessionUserId);
         if (activeUser) {
-          initializeAuthenticatedUser(activeUser);
+          await initializeAuthenticatedUser(activeUser);
           return;
         }
       }
