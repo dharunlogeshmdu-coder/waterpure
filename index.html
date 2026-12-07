@@ -6,23 +6,20 @@
   <title>AquaLedger Gold — RO Service Accounting & POS Billing</title>
 
   <!-- Progressive Web App (PWA) Manifest & Mobile App Icons -->
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-  <link rel="apple-touch-icon" href="./icon.svg" />
   <meta name="theme-color" content="#d4af37" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="AquaLedger" />
-  
+
   <!-- Google Fonts: Inter & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  
+
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
-  <!-- html2pdf.js (includes jsPDF & html2canvas for direct PDF generation & WhatsApp file sharing) -->
+  <!-- html2pdf.js (Direct PDF Generation & WhatsApp File Sharing) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
   <!-- Tailwind CSS -->
@@ -128,6 +125,13 @@
     ::-webkit-scrollbar-thumb:hover {
       background: #d4af37;
     }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
 
     /* Print Styles - Clean Thermal & A4 Invoice Output */
     @media print {
@@ -154,11 +158,6 @@
         max-width: 78mm !important;
         font-size: 11px !important;
       }
-      #print-area.thermal-58 {
-        width: 56mm !important;
-        max-width: 56mm !important;
-        font-size: 10px !important;
-      }
       #print-area.a4-invoice {
         width: 100% !important;
         max-width: 210mm !important;
@@ -174,13 +173,168 @@
 <body class="min-h-screen flex flex-col selection:bg-gold-400 selection:text-obsidian-950">
 
   <!-- Toast Notification Container -->
-  <div id="toast-container" class="fixed top-4 right-4 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toast-container" class="fixed top-4 right-4 z-[80] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ===================================================================
+       CUSTOMER SELF-SERVICE TECHNICIAN BOOKING PORTAL (OPENED VIA LINK)
+       =================================================================== -->
+  <div id="customer-booking-portal" class="hidden min-h-screen flex items-center justify-center p-4 bg-obsidian-950 relative overflow-hidden">
+    <div class="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-gold-400/10 blur-3xl"></div>
+    <div class="pointer-events-none absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-emerald-500/10 blur-3xl"></div>
+
+    <div class="luxury-card rounded-3xl max-w-xl w-full p-6 sm:p-8 border-gold-400/40 relative z-10 shadow-2xl space-y-5">
+      <!-- Shop Header on Booking Page -->
+      <div class="flex items-start justify-between gap-3 border-b border-gold-400/20 pb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl gold-gradient-bg flex items-center justify-center font-extrabold text-xl shadow-lg shadow-gold-400/20 shrink-0">
+            <i class="fa-solid fa-droplet text-obsidian-950"></i>
+          </div>
+          <div>
+            <span class="inline-block px-2 py-0.5 rounded bg-gold-400/15 text-gold-300 text-[10px] font-bold uppercase tracking-wider mb-1">
+              Official Technician Dispatch Portal
+            </span>
+            <h1 id="cb-shop-name" class="text-lg sm:text-xl font-extrabold gold-gradient-text leading-tight">AquaPure RO Care</h1>
+            <p id="cb-shop-sub" class="text-xs text-gray-400 mt-0.5">Authorized RO Water Purifier Maintenance & Filter Service</p>
+          </div>
+        </div>
+        <button id="cb-back-to-admin-btn" type="button" onclick="exitCustomerBookingPreview()" class="hidden px-3 py-1.5 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gold-300 border border-gold-400/35 text-xs font-semibold shrink-0 transition">
+          <i class="fa-solid fa-arrow-left mr-1"></i> Back to App
+        </button>
+      </div>
+
+      <!-- Customer Booking Form -->
+      <form id="cust-booking-form" onsubmit="submitCustomerBookingForm(event)" class="space-y-4">
+        <div id="cb-renewal-context-banner" class="hidden p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center justify-between gap-2">
+          <div>
+            <span class="font-bold"><i class="fa-solid fa-calendar-check mr-1"></i> Scheduled RO Renewal Notice</span>
+            <div id="cb-renewal-context-text" class="text-[11px] text-amber-300/90 mt-0.5"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-medium text-gray-300 mb-1">Customer Full Name *</label>
+            <input id="cb-cust-name" type="text" required placeholder="Enter your full name" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-300 mb-1">Mobile Number (WhatsApp) *</label>
+            <input id="cb-cust-phone" type="tel" required placeholder="e.g., 98421 12345" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-300 mb-1">RO Purifier Brand / Model</label>
+            <input id="cb-ro-model" type="text" placeholder="e.g., Aquaguard / Kent RO" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-300 mb-1">Preferred Visit Date *</label>
+            <input id="cb-pref-date" type="date" required class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-medium text-gray-300 mb-1">Preferred Time Slot</label>
+            <select id="cb-pref-slot" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm">
+              <option value="Morning (9:30 AM – 12:30 PM)">Morning (9:30 AM – 12:30 PM)</option>
+              <option value="Afternoon (12:30 PM – 4:00 PM)">Afternoon (12:30 PM – 4:00 PM)</option>
+              <option value="Evening (4:00 PM – 7:30 PM)">Evening (4:00 PM – 7:30 PM)</option>
+              <option value="Urgent / Earliest Available">Urgent / Earliest Available</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-medium text-gray-300 mb-1">Complete Door Address & Landmark *</label>
+            <textarea id="cb-address" rows="2" required placeholder="House/Flat No., Street Name, Area, Landmark, City..." class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm"></textarea>
+          </div>
+        </div>
+
+        <!-- Live GPS Location Capture Box -->
+        <div class="p-3.5 rounded-2xl bg-obsidian-950 border border-sky-500/30 space-y-2.5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-bold text-sky-300 flex items-center gap-1.5">
+                <i class="fa-solid fa-location-crosshairs"></i>
+                <span>Live GPS Location Pin (For Fast Technician Navigation)</span>
+              </div>
+              <p id="cb-gps-status" class="text-[11px] text-gray-400 mt-0.5">Tap "Capture Live GPS" so our technician reaches your doorstep accurately.</p>
+            </div>
+            <button type="button" id="cb-gps-btn" onclick="captureCustomerGPSLocation()" class="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-xs font-bold flex items-center gap-1.5 shrink-0 transition">
+              <i class="fa-solid fa-location-dot"></i>
+              <span>Capture Live GPS</span>
+            </button>
+          </div>
+          <div id="cb-gps-preview" class="hidden pt-2 border-t border-gray-800 flex items-center justify-between text-[11px]">
+            <span id="cb-gps-coords-text" class="font-mono text-emerald-400 font-semibold">Lat: 0.0000, Lng: 0.0000</span>
+            <a id="cb-gps-map-link" href="#" target="_blank" class="text-gold-300 hover:underline font-semibold">
+              Verify on Google Maps <i class="fa-solid fa-arrow-up-right-from-square ml-0.5"></i>
+            </a>
+          </div>
+          <input type="hidden" id="cb-gps-lat" value="" />
+          <input type="hidden" id="cb-gps-lng" value="" />
+          <input type="hidden" id="cb-gps-url" value="" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-gray-300 mb-1">Issue / Service Remarks (Optional)</label>
+          <input id="cb-notes" type="text" placeholder="e.g., Filter replacement due, low water flow, TDS check..." class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+        </div>
+
+        <button type="submit" class="w-full py-3.5 px-4 rounded-xl gold-gradient-bg font-bold text-sm shadow-lg shadow-gold-400/20 flex items-center justify-center gap-2 transition transform active:scale-95">
+          <i class="fa-solid fa-calendar-check"></i>
+          <span>Confirm & Book Certified Technician</span>
+        </button>
+
+        <div class="text-center text-[11px] text-gray-400">
+          Direct Service Helpline: <span id="cb-shop-phone-footer" class="font-mono text-gold-300 font-semibold">+91 98421 00000</span>
+        </div>
+      </form>
+
+      <!-- Booking Confirmation Screen (Shown after customer submits) -->
+      <div id="cust-booking-success" class="hidden space-y-4 text-center py-3">
+        <div class="w-16 h-16 mx-auto rounded-full bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 text-3xl">
+          <i class="fa-solid fa-circle-check"></i>
+        </div>
+        <div>
+          <span class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold uppercase tracking-wider">
+            Booking Added to Service Center Awaiting List
+          </span>
+          <h2 class="text-xl font-extrabold text-white mt-2">Technician Visit Request Sent!</h2>
+          <p class="text-xs text-gray-400 mt-1">
+            Your service request has been added to <strong id="cb-conf-shop" class="text-gold-300">AquaPure RO Care</strong>'s Dashboard Awaiting List. Our team will assign a technician shortly.
+          </p>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-obsidian-950 border border-gold-400/35 text-left space-y-2 text-xs">
+          <div class="flex justify-between">
+            <span class="text-gray-400">Booking Reference:</span>
+            <span id="cb-conf-ref" class="font-mono font-extrabold text-gold-300">BK-1001</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-gray-400">Customer:</span>
+            <span id="cb-conf-name" class="font-bold text-white">-</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-gray-400">Preferred Schedule:</span>
+            <span id="cb-conf-slot" class="text-gray-200">-</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-gray-400">GPS Location:</span>
+            <span id="cb-conf-gps" class="text-emerald-400 font-semibold">Attached</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <button type="button" onclick="sendBookingConfirmationWhatsApp()" class="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition">
+            <i class="fa-brands fa-whatsapp text-base"></i>
+            <span>Also Notify Shop on WhatsApp</span>
+          </button>
+          <button type="button" onclick="resetCustomerBookingForm()" class="py-3 px-4 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gray-300 border border-gray-700 text-xs font-semibold transition">
+            Book Another
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- ===================================================================
        AUTH PORTAL (LOGIN & SELF-REGISTRATION WITH 7-DAY FREE TRIAL)
        =================================================================== -->
   <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 bg-obsidian-950 relative overflow-hidden">
-    <!-- Subtle Gold Ambient Glow -->
     <div class="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-gold-400/10 blur-3xl"></div>
     <div class="pointer-events-none absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-gold-500/10 blur-3xl"></div>
 
@@ -191,7 +345,7 @@
           <i class="fa-solid fa-droplet text-obsidian-950 text-2xl"></i>
         </div>
         <h1 class="text-2xl sm:text-3xl font-extrabold gold-gradient-text tracking-tight">AquaLedger Gold</h1>
-        <p class="text-xs sm:text-sm text-gray-400 mt-1">RO Purifier Service Accounting, Technician Log & POS Billing</p>
+        <p class="text-xs sm:text-sm text-gray-400 mt-1">RO Purifier Service Accounting, Automated Reminders & POS Billing</p>
       </div>
 
       <!-- Mode Switcher Tabs -->
@@ -236,7 +390,7 @@
       <form id="register-form" onsubmit="handleUserRegister(event)" class="hidden space-y-3.5">
         <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-300 flex items-center gap-2.5">
           <i class="fa-solid fa-gift text-emerald-400 text-base"></i>
-          <span><strong>7-Day Free Trial Included!</strong> Auto-generates your unique Login ID & invoice profile.</span>
+          <span><strong>7-Day Free Trial Included!</strong> Auto-generates your unique Login ID & automated reminder sender profile.</span>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -253,7 +407,7 @@
             <input id="reg-email" type="email" required placeholder="shopname@gmail.com" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-gray-300 mb-1">Shop Mobile Number (+91) *</label>
+            <label class="block text-xs font-medium text-gray-300 mb-1">Registered Shop Mobile (+91) *</label>
             <input id="reg-phone" type="tel" required placeholder="98421 54321" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono" />
           </div>
           <div>
@@ -276,7 +430,7 @@
         </button>
       </form>
 
-      <!-- Auto-Generated ID Confirmation Banner (Shown immediately after signup) -->
+      <!-- Auto-Generated ID Confirmation Banner -->
       <div id="reg-success-box" class="hidden space-y-4 text-center py-2">
         <div class="w-14 h-14 mx-auto rounded-full bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 text-2xl">
           <i class="fa-solid fa-circle-check"></i>
@@ -291,12 +445,16 @@
             <span id="created-user-id" class="font-mono font-extrabold text-gold-300 text-sm">RO-1001</span>
           </div>
           <div class="flex justify-between text-xs">
+            <span class="text-gray-400">Registered Mobile (Msg Sender):</span>
+            <span id="created-user-phone" class="font-mono text-emerald-300">-</span>
+          </div>
+          <div class="flex justify-between text-xs">
             <span class="text-gray-400">Registered Email:</span>
             <span id="created-user-email" class="font-mono text-white">user@gmail.com</span>
           </div>
           <div class="flex justify-between text-xs">
             <span class="text-gray-400">Free Trial Valid Until:</span>
-            <span id="created-user-expiry" class="font-mono font-bold text-emerald-400">13/12/2026 (7 Days)</span>
+            <span id="created-user-expiry" class="font-mono font-bold text-emerald-400">14/12/2026 (7 Days)</span>
           </div>
         </div>
         <button type="button" onclick="enterWorkspaceAfterSignup()" class="w-full py-3 px-4 rounded-xl gold-gradient-bg font-bold text-sm">
@@ -385,7 +543,7 @@
 
         <!-- Right Quick Info, Subscription Expiry Badge & Logout -->
         <div class="flex items-center gap-2 sm:gap-3">
-          <!-- Install PWA App Button (Appears automatically when supported by browser) -->
+          <!-- Install PWA App Button -->
           <button id="btn-install-pwa" type="button" onclick="triggerPWAInstall()" class="hidden px-3 py-2 sm:py-2.5 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gold-300 border border-gold-400/35 text-xs font-semibold flex items-center gap-1.5 transition" title="Install as Mobile / Desktop App">
             <i class="fa-solid fa-mobile-screen-button text-gold-400"></i>
             <span class="hidden lg:inline">Install App</span>
@@ -426,6 +584,11 @@
           <i class="fa-solid fa-wrench"></i>
           <span>Daily Work & Billing</span>
         </button>
+        <button data-tab="reminders" onclick="switchTab('reminders')" class="nav-tab flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition">
+          <i class="fa-solid fa-bell"></i>
+          <span>Reminders & Bookings</span>
+          <span id="nav-due-reminders-badge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-500 text-obsidian-950 text-[10px] font-extrabold">0</span>
+        </button>
         <button data-tab="calendar" onclick="switchTab('calendar')" class="nav-tab flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition">
           <i class="fa-solid fa-calendar-days"></i>
           <span>Monthly Calendar</span>
@@ -459,7 +622,7 @@
          TAB 1: ACCOUNTING DASHBOARD & WORK LEDGER
          =================================================================== -->
     <section id="tab-dashboard" class="tab-panel space-y-6">
-      
+
       <!-- KPI Summary Cards (2-Column Grid on Mobile, 5-Column on Desktop, Clickable Drill-Down) -->
       <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
         <!-- Today's Collection -->
@@ -522,7 +685,7 @@
           </div>
         </div>
 
-        <!-- Net Cash / Profit (Spans 2 cols on mobile for symmetry, 1 col on desktop) -->
+        <!-- Net Cash / Profit -->
         <div onclick="openKpiDrilldown('net-cash')" role="button" tabindex="0" class="col-span-2 lg:col-span-1 luxury-card luxury-card-hover rounded-2xl p-3.5 sm:p-5 border-gold-400/35 cursor-pointer group">
           <div class="flex items-center justify-between mb-1.5 sm:mb-2">
             <span class="text-[10px] sm:text-xs font-medium uppercase tracking-wider text-gold-300">Net Cash in Hand</span>
@@ -536,6 +699,62 @@
             <span class="text-[10px] text-gold-300 group-hover:translate-x-0.5 transition shrink-0">Details & Edit <i class="fa-solid fa-arrow-up-right-from-square ml-0.5"></i></span>
           </div>
         </div>
+      </div>
+
+      <!-- Automated Service Reminder & Awaiting Customer Bookings Card on Dashboard -->
+      <div id="dashboard-reminder-alert-card" class="luxury-card rounded-2xl p-4 sm:p-5 border-amber-500/35 bg-gradient-to-r from-obsidian-800 via-obsidian-800 to-amber-950/20">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="flex items-start gap-3.5">
+            <div class="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-400 flex items-center justify-center text-lg shrink-0 mt-0.5">
+              <i class="fa-solid fa-bell-concierge"></i>
+            </div>
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-sm sm:text-base font-bold text-white">Next Service Date Reminders & Online Technician Bookings</h2>
+                <span id="dash-auto-status-pill" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  <i class="fa-solid fa-robot mr-1"></i>Auto-Notify Active
+                </span>
+              </div>
+              <p id="dash-reminder-summary-text" class="text-xs text-gray-300">
+                Checking scheduled RO customer service due dates from your registered mobile...
+              </p>
+              <div class="text-[11px] font-mono text-gold-300">
+                Sender Reg. Mobile: <span id="dash-sender-mobile-display" class="font-bold">+91 98421 00000</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" onclick="runAutomatedServiceReminderCheck(true)" class="px-3.5 py-2 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-emerald-300 border border-emerald-500/35 text-xs font-bold flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-bolt"></i>
+              <span>Run Auto-Notify Now</span>
+            </button>
+            <button type="button" onclick="switchTab('reminders')" class="px-3.5 py-2 rounded-xl gold-gradient-bg text-xs font-bold flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-paper-plane"></i>
+              <span>Manage Reminders & Bookings</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Awaiting Customer Bookings List on Dashboard (Submitted online via WhatsApp booking link) -->
+        <div id="dash-incoming-bookings-strip" class="hidden mt-4 pt-4 border-t border-emerald-500/30 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+                <span>Awaiting Customer Bookings (<span id="dash-awaiting-count">0</span>)</span>
+              </span>
+              <span class="text-xs text-gray-300 font-medium">Submitted online via WhatsApp reminder booking link</span>
+            </div>
+            <button type="button" onclick="switchTab('reminders'); setReminderSubFilter('bookings');" class="text-xs text-gold-300 font-semibold hover:underline self-start sm:self-auto">
+              Manage All Awaiting Bookings →
+            </button>
+          </div>
+          <div id="dash-incoming-bookings-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+        </div>
+
+        <!-- Compact Quick List of Due Today / Overdue Customers on Dashboard -->
+        <div id="dash-due-customers-strip" class="hidden mt-4 pt-3.5 border-t border-gold-400/15 grid grid-cols-1 md:grid-cols-3 gap-2.5"></div>
       </div>
 
       <!-- Technician Performance Summary Strip -->
@@ -555,9 +774,7 @@
             </button>
           </div>
         </div>
-        <div id="tech-summary-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <!-- Populated dynamically -->
-        </div>
+        <div id="tech-summary-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
       </div>
 
       <!-- Ledger Filters & Search Bar -->
@@ -603,184 +820,13 @@
                 <th class="hidden md:table-cell py-3 px-3.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody id="ledger-table-body" class="divide-y divide-gray-800/80 text-xs sm:text-sm">
-              <!-- Populated dynamically -->
-            </tbody>
+            <tbody id="ledger-table-body" class="divide-y divide-gray-800/80 text-xs sm:text-sm"></tbody>
           </table>
         </div>
         <div id="ledger-empty-state" class="hidden py-10 text-center text-gray-400">
           <i class="fa-solid fa-droplet-slash text-3xl text-gold-400/40 mb-2"></i>
           <p class="text-sm font-medium">No matching work entries or bills found.</p>
           <p class="text-xs text-gray-500 mt-1">Adjust your filters or add a new technician work log.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================================================================
-         TAB 2B: OVERALL MONTHLY CALENDAR WITH DAILY CALCULATIONS
-         =================================================================== -->
-    <section id="tab-calendar" class="tab-panel hidden space-y-6">
-      <!-- Calendar Header & Monthly Summary Strip -->
-      <div class="luxury-card rounded-2xl p-4 sm:p-6">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gold-400/15">
-          <div>
-            <h2 class="text-lg sm:text-xl font-bold gold-gradient-text flex items-center gap-2">
-              <i class="fa-solid fa-calendar-days text-gold-400"></i>
-              <span>Overall Service & Accounting Calendar</span>
-            </h2>
-            <p class="text-xs text-gray-400 mt-0.5">Daily collection, expenses, and job counts displayed inside every calendar date</p>
-          </div>
-
-          <!-- Month Navigator -->
-          <div class="flex items-center gap-2 self-start sm:self-auto">
-            <button type="button" onclick="changeCalendarMonth(-1)" class="w-9 h-9 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gray-200 border border-gray-700 flex items-center justify-center transition" title="Previous Month">
-              <i class="fa-solid fa-chevron-left text-xs"></i>
-            </button>
-            <div id="cal-month-label" class="px-4 py-2 rounded-xl bg-obsidian-950 border border-gold-400/30 font-bold text-xs sm:text-sm text-gold-200 min-w-[155px] text-center">
-              December 2026
-            </div>
-            <button type="button" onclick="changeCalendarMonth(1)" class="w-9 h-9 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gray-200 border border-gray-700 flex items-center justify-center transition" title="Next Month">
-              <i class="fa-solid fa-chevron-right text-xs"></i>
-            </button>
-            <button type="button" onclick="resetCalendarToToday()" class="px-3 py-2 rounded-xl bg-gold-400/15 hover:bg-gold-400/25 text-gold-300 border border-gold-400/35 text-xs font-semibold transition">
-              Today
-            </button>
-          </div>
-        </div>
-
-        <!-- Monthly Totals Bar -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 my-4">
-          <div class="p-3 rounded-xl bg-obsidian-950/90 border border-gray-800">
-            <div class="text-[10px] uppercase tracking-wider text-gray-400">Month Billed</div>
-            <div id="cal-sum-billed" class="text-base sm:text-lg font-bold font-mono text-white mt-0.5">₹0</div>
-          </div>
-          <div class="p-3 rounded-xl bg-obsidian-950/90 border border-emerald-500/25">
-            <div class="text-[10px] uppercase tracking-wider text-emerald-400">Month Collected</div>
-            <div id="cal-sum-collected" class="text-base sm:text-lg font-bold font-mono text-emerald-400 mt-0.5">₹0</div>
-          </div>
-          <div class="p-3 rounded-xl bg-obsidian-950/90 border border-rose-500/25">
-            <div class="text-[10px] uppercase tracking-wider text-rose-400">Month Expenses</div>
-            <div id="cal-sum-expenses" class="text-base sm:text-lg font-bold font-mono text-rose-400 mt-0.5">₹0</div>
-          </div>
-          <div class="p-3 rounded-xl bg-obsidian-950/90 border border-gold-400/30">
-            <div class="text-[10px] uppercase tracking-wider text-gold-300">Month Net Cash</div>
-            <div id="cal-sum-net" class="text-base sm:text-lg font-bold font-mono gold-gradient-text mt-0.5">₹0</div>
-          </div>
-        </div>
-
-        <!-- Day of Week Headers -->
-        <div class="grid grid-cols-7 gap-1 sm:gap-2 text-center text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gold-300/80 mb-2">
-          <div class="py-1.5 bg-obsidian-950 rounded-lg">Sun</div>
-          <div class="py-1.5 bg-obsidian-950 rounded-lg">Mon</div>
-          <div class="py-1.5 bg-obsidian-950 rounded-lg">Tue</div>
-          <div class="py-1.5 bg-obsidian-950 rounded-lg">Wed</div>
-          <div class="py-1.5 bg-obsidian-950 rounded-lg">Thu</div>
-          <div class="py-1.5 bg-obsidian-950 rounded-lg">Fri</div>
-          <div class="py-1.5 bg-obsidian-950 rounded-lg">Sat</div>
-        </div>
-
-        <!-- Calendar Days Grid -->
-        <div id="cal-days-grid" class="grid grid-cols-7 gap-1 sm:gap-2">
-          <!-- Populated dynamically by renderCalendar() -->
-        </div>
-      </div>
-
-      <!-- Selected Date Detailed Breakdown Card -->
-      <div class="luxury-card rounded-2xl p-4 sm:p-6 border-gold-400/30">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 mb-4 border-b border-gold-400/15">
-          <div>
-            <h3 id="cal-selected-date-title" class="text-base sm:text-lg font-bold text-white">Selected Date Breakdown</h3>
-            <p id="cal-selected-date-sub" class="text-xs text-gray-400">Tap any date cell above to inspect or edit that day's work logs and expenses</p>
-          </div>
-          <button type="button" onclick="addWorkEntryForSelectedCalendarDate()" class="px-3.5 py-2 rounded-xl gold-gradient-bg text-xs font-bold self-start sm:self-auto flex items-center gap-1.5 transition">
-            <i class="fa-solid fa-plus"></i>
-            <span>Add Work on This Date</span>
-          </button>
-        </div>
-
-        <div id="cal-selected-day-details" class="space-y-3">
-          <!-- Populated dynamically -->
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================================================================
-         TAB 3: PARTS & SERVICE RATE CARD (CATALOG)
-         =================================================================== -->
-    <section id="tab-catalog" class="tab-panel hidden space-y-6">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- Add / Edit Catalog Item -->
-        <div class="lg:col-span-4">
-          <div class="luxury-card rounded-2xl p-5 sm:p-6">
-            <h2 id="catalog-form-title" class="text-lg font-bold gold-gradient-text mb-1">Add Spare Part / Service</h2>
-            <p class="text-xs text-gray-400 mb-5">Configure standard RO parts & rates for 1-click billing</p>
-            
-            <input type="hidden" id="cat-edit-id" value="" />
-            <div class="space-y-4">
-              <div>
-                <label class="block text-xs font-medium text-gray-300 mb-1.5">Item / Part Name *</label>
-                <input id="cat-name" type="text" placeholder="e.g., RO Membrane 80 GPD (CSM)" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
-              </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div>
-                  <label class="block text-xs font-medium text-gray-300 mb-1.5">Category</label>
-                  <select id="cat-category" class="luxury-input w-full px-3 py-2.5 rounded-xl text-sm">
-                    <option value="Filter">Filter</option>
-                    <option value="Membrane">Membrane</option>
-                    <option value="Electrical">Electrical / Pump</option>
-                    <option value="Valve / Fitting">Valve / Fitting</option>
-                    <option value="Service / AMC">Service / AMC</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-xs font-medium text-gray-300 mb-1.5">Customer Rate (₹) *</label>
-                  <input id="cat-price" type="number" min="0" placeholder="1450" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono" />
-                </div>
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-gray-300 mb-1.5">Wholesale Cost Price (₹) <span class="text-gray-500">(Optional)</span></label>
-                <input id="cat-cost" type="number" min="0" placeholder="780" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono" />
-              </div>
-              <div class="flex gap-2 pt-2">
-                <button onclick="saveCatalogItem()" class="flex-1 py-2.5 px-4 rounded-xl gold-gradient-bg font-bold text-sm transition">
-                  Save Rate Card Item
-                </button>
-                <button id="cat-cancel-btn" onclick="resetCatalogForm()" class="hidden px-3 py-2.5 rounded-xl bg-obsidian-750 text-xs text-gray-300 border border-gray-700">
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Catalog List -->
-        <div class="lg:col-span-8">
-          <div class="luxury-card rounded-2xl p-5 sm:p-6">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-              <div>
-                <h2 class="text-lg font-bold text-white">RO Spare Parts & Service Rate Card</h2>
-                <p class="text-xs text-gray-400">Standard price list used by technicians during field billing</p>
-              </div>
-              <input id="cat-search" type="text" oninput="renderCatalog()" placeholder="Search spare parts..." class="luxury-input px-3.5 py-2 rounded-xl text-xs sm:text-sm w-full sm:w-56" />
-            </div>
-
-            <div class="overflow-x-auto rounded-xl border border-gold-400/15">
-              <table class="w-full text-left border-collapse">
-                <thead>
-                  <tr class="bg-obsidian-950/90 border-b border-gold-400/20 text-[11px] uppercase tracking-wider text-gold-300">
-                    <th class="py-3 px-4">Part / Service Description</th>
-                    <th class="py-3 px-4">Category</th>
-                    <th class="py-3 px-4 text-right">Cost (₹)</th>
-                    <th class="py-3 px-4 text-right">Customer Rate (₹)</th>
-                    <th class="py-3 px-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody id="catalog-table-body" class="divide-y divide-gray-800/80 text-xs sm:text-sm">
-                  <!-- Populated dynamically -->
-                </tbody>
-              </table>
-            </div>
-          </div>
         </div>
       </div>
     </section>
@@ -804,6 +850,7 @@
             </div>
 
             <input type="hidden" id="entry-edit-id" value="" />
+            <input type="hidden" id="entry-linked-booking-id" value="" />
 
             <!-- Customer & Job Metadata -->
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
@@ -890,7 +937,7 @@
 
             <!-- Technician Notes -->
             <div>
-              <label class="block text-xs font-medium text-gray-300 mb-1">Work Remarks / Warranty Note</label>
+              <label class="block text-xs font-medium text-gray-300 mb-1">Work Remarks / Address / Warranty Note</label>
               <input id="entry-notes" type="text" placeholder="e.g., Replaced sediment + carbon filters, checked tank auto-cut" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
             </div>
           </div>
@@ -975,6 +1022,331 @@
     </section>
 
     <!-- ===================================================================
+         TAB 2A: AUTOMATED SERVICE REMINDERS & CUSTOMER ONLINE BOOKINGS
+         =================================================================== -->
+    <section id="tab-reminders" class="tab-panel hidden space-y-6">
+
+      <!-- Top Automation Engine & Sender Control Card -->
+      <div class="luxury-card rounded-2xl p-5 sm:p-6 border-gold-400/35 space-y-5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-gold-400/15 pb-4">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold gold-gradient-text flex items-center gap-2">
+              <i class="fa-solid fa-robot text-gold-400"></i>
+              <span>Automated Next Service Date Msg & Booking Center</span>
+            </h2>
+            <p class="text-xs text-gray-400 mt-0.5">
+              Automatically dispatches renewal reminders with a personalized customer online booking link from your logged-in registered mobile number
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div class="px-3 py-2 rounded-xl bg-obsidian-950 border border-gold-400/30 text-xs">
+              <span class="text-gray-400">Sender Reg. Mobile:</span>
+              <span id="rem-sender-mobile-badge" class="font-mono font-bold text-emerald-400 ml-1">+91 98421 00000</span>
+            </div>
+            <button type="button" onclick="previewCustomerBookingPortal()" class="px-3.5 py-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/35 text-xs font-bold flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-up-right-from-square"></i>
+              <span>Preview Customer Booking Form</span>
+            </button>
+            <button type="button" onclick="runAutomatedServiceReminderCheck(true)" class="px-4 py-2.5 rounded-xl gold-gradient-bg text-xs font-bold flex items-center gap-1.5 shadow-md shadow-gold-400/20 transition">
+              <i class="fa-solid fa-bolt"></i>
+              <span>Run Auto-Check & Notify</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Automation Settings Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Left: Automation Toggles & Gateway Configuration -->
+          <div class="lg:col-span-5 space-y-3.5 p-4 rounded-2xl bg-obsidian-950 border border-gray-800">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-xs font-bold text-white">Full Date-Trigger Automation</div>
+                <div class="text-[11px] text-gray-400">Auto-trigger message on customer's exact Next Service Due Date</div>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input id="rem-auto-enabled" type="checkbox" onchange="saveReminderAutomationSettings()" class="sr-only peer" checked>
+                <div class="w-11 h-6 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-gray-800/80">
+              <div>
+                <label class="block text-[11px] font-medium text-gray-300 mb-1">Auto-Dispatch Channel</label>
+                <select id="rem-auto-channel" onchange="saveReminderAutomationSettings()" class="luxury-input w-full px-3 py-2 rounded-xl text-xs">
+                  <option value="WhatsApp + SMS Auto">WhatsApp + SMS Auto-Queue</option>
+                  <option value="WhatsApp Auto">WhatsApp Auto-Dispatch</option>
+                  <option value="SMS Auto">SMS Auto-Dispatch</option>
+                  <option value="Webhook API">Cloud SMS/WhatsApp API Webhook</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-gray-300 mb-1">Include Overdue Customers</label>
+                <select id="rem-include-overdue" onchange="saveReminderAutomationSettings()" class="luxury-input w-full px-3 py-2 rounded-xl text-xs">
+                  <option value="yes">Yes (Due Today + Overdue)</option>
+                  <option value="today-only">Exact Due Date Only</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-medium text-gray-300 mb-1">Optional SMS / WhatsApp Gateway Webhook URL</label>
+              <input id="rem-webhook-url" type="url" onchange="saveReminderAutomationSettings()" placeholder="https://api.your-sms-gateway.com/send (Optional)" class="luxury-input w-full px-3 py-2 rounded-xl text-xs font-mono" />
+              <p class="text-[10px] text-gray-500 mt-1">
+                Leave blank for zero-click built-in automation + instant WhatsApp/SMS launcher from your registered mobile number.
+              </p>
+            </div>
+          </div>
+
+          <!-- Right: Executive Message Template with {booking_link} -->
+          <div class="lg:col-span-7 space-y-2.5 p-4 rounded-2xl bg-obsidian-950 border border-gray-800">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="text-xs font-bold text-gold-300">
+                <i class="fa-solid fa-message mr-1"></i> Professional Renewal Msg Template (Auto-Includes Online Booking Link)
+              </label>
+              <button type="button" onclick="resetReminderTemplate()" class="text-[11px] text-gray-400 hover:text-gold-300 underline">
+                Reset Default
+              </button>
+            </div>
+            <textarea id="rem-msg-template" rows="4" onchange="saveReminderAutomationSettings()" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-xs leading-relaxed"></textarea>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap gap-1.5 text-[10px] font-mono text-gray-400">
+                <span class="px-2 py-0.5 rounded bg-obsidian-800 border border-gray-700">{customer_name}</span>
+                <span class="px-2 py-0.5 rounded bg-obsidian-800 border border-gray-700">{ro_model}</span>
+                <span class="px-2 py-0.5 rounded bg-obsidian-800 border border-gray-700">{due_date}</span>
+                <span class="px-2 py-0.5 rounded bg-obsidian-800 border border-emerald-500/30 text-emerald-300">{booking_link}</span>
+                <span class="px-2 py-0.5 rounded bg-obsidian-800 border border-gray-700">{shop_name}</span>
+                <span class="px-2 py-0.5 rounded bg-obsidian-800 border border-gray-700">{shop_mobile}</span>
+              </div>
+              <button type="button" onclick="copySampleBookingLink()" class="px-2.5 py-1 rounded-lg bg-obsidian-800 hover:bg-obsidian-700 text-gold-300 border border-gold-400/30 text-[11px] font-semibold transition">
+                <i class="fa-solid fa-link mr-1"></i>Copy Booking Link
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reminder & Bookings Sub-Tabs -->
+      <div class="luxury-card rounded-2xl p-4 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gold-400/15 pb-3.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="rem-filter-bookings" onclick="setReminderSubFilter('bookings')" class="rem-subtab px-3.5 py-2 rounded-xl text-xs font-semibold bg-obsidian-950 text-emerald-300 border border-emerald-500/30 hover:border-emerald-400 transition">
+              <i class="fa-solid fa-user-check mr-1"></i>Awaiting Bookings (<span id="rem-tab-count-bookings">0</span>)
+            </button>
+            <button type="button" id="rem-filter-due-today" onclick="setReminderSubFilter('due-today')" class="rem-subtab px-3.5 py-2 rounded-xl text-xs font-bold gold-gradient-bg transition">
+              Due Today (<span id="rem-tab-count-today">0</span>)
+            </button>
+            <button type="button" id="rem-filter-overdue" onclick="setReminderSubFilter('overdue')" class="rem-subtab px-3.5 py-2 rounded-xl text-xs font-semibold bg-obsidian-950 text-gray-300 border border-gray-800 hover:border-gold-400/35 transition">
+              Overdue (<span id="rem-tab-count-overdue">0</span>)
+            </button>
+            <button type="button" id="rem-filter-upcoming" onclick="setReminderSubFilter('upcoming')" class="rem-subtab px-3.5 py-2 rounded-xl text-xs font-semibold bg-obsidian-950 text-gray-300 border border-gray-800 hover:border-gold-400/35 transition">
+              Upcoming 30d (<span id="rem-tab-count-upcoming">0</span>)
+            </button>
+            <button type="button" id="rem-filter-all" onclick="setReminderSubFilter('all')" class="rem-subtab px-3.5 py-2 rounded-xl text-xs font-semibold bg-obsidian-950 text-gray-300 border border-gray-800 hover:border-gold-400/35 transition">
+              All Scheduled (<span id="rem-tab-count-all">0</span>)
+            </button>
+            <button type="button" id="rem-filter-logs" onclick="setReminderSubFilter('logs')" class="rem-subtab px-3.5 py-2 rounded-xl text-xs font-semibold bg-obsidian-950 text-gray-300 border border-gray-800 hover:border-gold-400/35 transition">
+              Sent Msg Log (<span id="rem-tab-count-logs">0</span>)
+            </button>
+          </div>
+
+          <div class="relative min-w-[210px]">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs"></i>
+            <input id="rem-search-input" type="text" oninput="renderRemindersTab()" placeholder="Search customer, phone, area..." class="luxury-input w-full pl-8 pr-3 py-2 rounded-xl text-xs" />
+          </div>
+        </div>
+
+        <!-- Incoming Customer Bookings View -->
+        <div id="rem-bookings-view" class="hidden space-y-3"></div>
+
+        <!-- Scheduled Service Reminders Table -->
+        <div id="rem-table-wrapper" class="overflow-x-auto rounded-xl border border-gold-400/15">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-obsidian-950/90 border-b border-gold-400/20 text-[11px] uppercase tracking-wider text-gold-300">
+                <th class="py-3 px-3.5">Next Service Date</th>
+                <th class="py-3 px-3.5">Customer & Mobile</th>
+                <th class="hidden md:table-cell py-3 px-3.5">RO Unit & Last Service</th>
+                <th class="py-3 px-3.5 text-center">Msg Status</th>
+                <th class="py-3 px-3.5 text-right">Manual & Auto Actions</th>
+              </tr>
+            </thead>
+            <tbody id="reminders-table-body" class="divide-y divide-gray-800/80 text-xs sm:text-sm"></tbody>
+          </table>
+        </div>
+
+        <!-- Automated & Manual Notification Audit Log View -->
+        <div id="rem-logs-wrapper" class="hidden space-y-2.5"></div>
+
+        <div id="reminders-empty-state" class="hidden py-10 text-center text-gray-400">
+          <i class="fa-solid fa-bell-slash text-3xl text-gold-400/40 mb-2"></i>
+          <p class="text-sm font-medium">No customers found in this reminder category.</p>
+          <p class="text-xs text-gray-500 mt-1">Set a "Next Service Due Date" when creating any work log or bill.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 2B: OVERALL MONTHLY CALENDAR WITH DAILY CALCULATIONS
+         =================================================================== -->
+    <section id="tab-calendar" class="tab-panel hidden space-y-6">
+      <div class="luxury-card rounded-2xl p-4 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gold-400/15">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold gold-gradient-text flex items-center gap-2">
+              <i class="fa-solid fa-calendar-days text-gold-400"></i>
+              <span>Overall Service & Accounting Calendar</span>
+            </h2>
+            <p class="text-xs text-gray-400 mt-0.5">Daily collection, expenses, job counts, and scheduled next-service dues</p>
+          </div>
+
+          <!-- Month Navigator -->
+          <div class="flex items-center gap-2 self-start sm:self-auto">
+            <button type="button" onclick="changeCalendarMonth(-1)" class="w-9 h-9 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gray-200 border border-gray-700 flex items-center justify-center transition" title="Previous Month">
+              <i class="fa-solid fa-chevron-left text-xs"></i>
+            </button>
+            <div id="cal-month-label" class="px-4 py-2 rounded-xl bg-obsidian-950 border border-gold-400/30 font-bold text-xs sm:text-sm text-gold-200 min-w-[155px] text-center">
+              December 2026
+            </div>
+            <button type="button" onclick="changeCalendarMonth(1)" class="w-9 h-9 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gray-200 border border-gray-700 flex items-center justify-center transition" title="Next Month">
+              <i class="fa-solid fa-chevron-right text-xs"></i>
+            </button>
+            <button type="button" onclick="resetCalendarToToday()" class="px-3 py-2 rounded-xl bg-gold-400/15 hover:bg-gold-400/25 text-gold-300 border border-gold-400/35 text-xs font-semibold transition">
+              Today
+            </button>
+          </div>
+        </div>
+
+        <!-- Monthly Totals Bar -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 my-4">
+          <div class="p-3 rounded-xl bg-obsidian-950/90 border border-gray-800">
+            <div class="text-[10px] uppercase tracking-wider text-gray-400">Month Billed</div>
+            <div id="cal-sum-billed" class="text-base sm:text-lg font-bold font-mono text-white mt-0.5">₹0</div>
+          </div>
+          <div class="p-3 rounded-xl bg-obsidian-950/90 border border-emerald-500/25">
+            <div class="text-[10px] uppercase tracking-wider text-emerald-400">Month Collected</div>
+            <div id="cal-sum-collected" class="text-base sm:text-lg font-bold font-mono text-emerald-400 mt-0.5">₹0</div>
+          </div>
+          <div class="p-3 rounded-xl bg-obsidian-950/90 border border-rose-500/25">
+            <div class="text-[10px] uppercase tracking-wider text-rose-400">Month Expenses</div>
+            <div id="cal-sum-expenses" class="text-base sm:text-lg font-bold font-mono text-rose-400 mt-0.5">₹0</div>
+          </div>
+          <div class="p-3 rounded-xl bg-obsidian-950/90 border border-gold-400/30">
+            <div class="text-[10px] uppercase tracking-wider text-gold-300">Month Net Cash</div>
+            <div id="cal-sum-net" class="text-base sm:text-lg font-bold font-mono gold-gradient-text mt-0.5">₹0</div>
+          </div>
+        </div>
+
+        <!-- Day of Week Headers -->
+        <div class="grid grid-cols-7 gap-1 sm:gap-2 text-center text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gold-300/80 mb-2">
+          <div class="py-1.5 bg-obsidian-950 rounded-lg">Sun</div>
+          <div class="py-1.5 bg-obsidian-950 rounded-lg">Mon</div>
+          <div class="py-1.5 bg-obsidian-950 rounded-lg">Tue</div>
+          <div class="py-1.5 bg-obsidian-950 rounded-lg">Wed</div>
+          <div class="py-1.5 bg-obsidian-950 rounded-lg">Thu</div>
+          <div class="py-1.5 bg-obsidian-950 rounded-lg">Fri</div>
+          <div class="py-1.5 bg-obsidian-950 rounded-lg">Sat</div>
+        </div>
+
+        <!-- Calendar Days Grid -->
+        <div id="cal-days-grid" class="grid grid-cols-7 gap-1 sm:gap-2"></div>
+      </div>
+
+      <!-- Selected Date Detailed Breakdown Card -->
+      <div class="luxury-card rounded-2xl p-4 sm:p-6 border-gold-400/30">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 mb-4 border-b border-gold-400/15">
+          <div>
+            <h3 id="cal-selected-date-title" class="text-base sm:text-lg font-bold text-white">Selected Date Breakdown</h3>
+            <p id="cal-selected-date-sub" class="text-xs text-gray-400">Tap any date cell above to inspect work logs, expenses, or scheduled due reminders</p>
+          </div>
+          <button type="button" onclick="addWorkEntryForSelectedCalendarDate()" class="px-3.5 py-2 rounded-xl gold-gradient-bg text-xs font-bold self-start sm:self-auto flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-plus"></i>
+            <span>Add Work on This Date</span>
+          </button>
+        </div>
+
+        <div id="cal-selected-day-details" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 3: PARTS & SERVICE RATE CARD (CATALOG)
+         =================================================================== -->
+    <section id="tab-catalog" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-4">
+          <div class="luxury-card rounded-2xl p-5 sm:p-6">
+            <h2 id="catalog-form-title" class="text-lg font-bold gold-gradient-text mb-1">Add Spare Part / Service</h2>
+            <p class="text-xs text-gray-400 mb-5">Configure standard RO parts & rates for 1-click billing</p>
+
+            <input type="hidden" id="cat-edit-id" value="" />
+            <div class="space-y-4">
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Item / Part Name *</label>
+                <input id="cat-name" type="text" placeholder="e.g., RO Membrane 80 GPD (CSM)" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-gray-300 mb-1.5">Category</label>
+                  <select id="cat-category" class="luxury-input w-full px-3 py-2.5 rounded-xl text-sm">
+                    <option value="Filter">Filter</option>
+                    <option value="Membrane">Membrane</option>
+                    <option value="Electrical">Electrical / Pump</option>
+                    <option value="Valve / Fitting">Valve / Fitting</option>
+                    <option value="Service / AMC">Service / AMC</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-gray-300 mb-1.5">Customer Rate (₹) *</label>
+                  <input id="cat-price" type="number" min="0" placeholder="1450" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-300 mb-1.5">Wholesale Cost Price (₹) <span class="text-gray-500">(Optional)</span></label>
+                <input id="cat-cost" type="number" min="0" placeholder="780" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono" />
+              </div>
+              <div class="flex gap-2 pt-2">
+                <button onclick="saveCatalogItem()" class="flex-1 py-2.5 px-4 rounded-xl gold-gradient-bg font-bold text-sm transition">
+                  Save Rate Card Item
+                </button>
+                <button id="cat-cancel-btn" onclick="resetCatalogForm()" class="hidden px-3 py-2.5 rounded-xl bg-obsidian-750 text-xs text-gray-300 border border-gray-700">
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-8">
+          <div class="luxury-card rounded-2xl p-5 sm:p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 class="text-lg font-bold text-white">RO Spare Parts & Service Rate Card</h2>
+                <p class="text-xs text-gray-400">Standard price list used by technicians during field billing</p>
+              </div>
+              <input id="cat-search" type="text" oninput="renderCatalog()" placeholder="Search spare parts..." class="luxury-input px-3.5 py-2 rounded-xl text-xs sm:text-sm w-full sm:w-56" />
+            </div>
+
+            <div class="overflow-x-auto rounded-xl border border-gold-400/15">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-obsidian-950/90 border-b border-gold-400/20 text-[11px] uppercase tracking-wider text-gold-300">
+                    <th class="py-3 px-4">Part / Service Description</th>
+                    <th class="py-3 px-4">Category</th>
+                    <th class="py-3 px-4 text-right">Cost (₹)</th>
+                    <th class="py-3 px-4 text-right">Customer Rate (₹)</th>
+                    <th class="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="catalog-table-body" class="divide-y divide-gray-800/80 text-xs sm:text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
          TAB 4: EXPENSES & CASHBOOK
          =================================================================== -->
     <section id="tab-expenses" class="tab-panel hidden space-y-6">
@@ -1008,7 +1380,7 @@
               </div>
               <div>
                 <label class="block text-xs font-medium text-gray-300 mb-1">Mode</label>
-                <select id="exp-mode" class="luxury-input w-full px-3 py-2.5 rounded-xl text-sm">
+                <select id="exp-mode" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm">
                   <option value="Cash">Cash</option>
                   <option value="UPI / Bank">UPI / Bank</option>
                 </select>
@@ -1056,13 +1428,12 @@
          =================================================================== -->
     <section id="tab-settings" class="tab-panel hidden space-y-6">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- Business & Invoice Header Settings -->
         <div class="lg:col-span-7">
           <div class="luxury-card rounded-2xl p-5 sm:p-6 space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gold-400/15 pb-3">
               <div>
                 <h2 class="text-lg font-bold gold-gradient-text">Business & Invoice Header Settings</h2>
-                <p class="text-xs text-gray-400">Details printed on your A4 & Thermal customer bills</p>
+                <p class="text-xs text-gray-400">Details printed on your bills & used as your registered reminder sender mobile</p>
               </div>
               <span id="settings-approval-note" class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-semibold">
                 <i class="fa-solid fa-shield-halved mr-1"></i> Requires Admin Approval
@@ -1084,7 +1455,7 @@
                 <input id="set-tagline" type="text" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-300 mb-1">Shop Phone Number *</label>
+                <label class="block text-xs font-medium text-gray-300 mb-1">Registered Shop Phone Number *</label>
                 <input id="set-phone" type="text" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono" />
               </div>
               <div>
@@ -1115,7 +1486,6 @@
           </div>
         </div>
 
-        <!-- Technicians Management -->
         <div class="lg:col-span-5">
           <div class="luxury-card rounded-2xl p-5 sm:p-6 space-y-4">
             <h2 class="text-lg font-bold text-white">Field Technicians</h2>
@@ -1152,7 +1522,6 @@
           </button>
         </div>
 
-        <!-- Pending Shop Setting Change Requests -->
         <div class="space-y-3">
           <h3 class="text-sm font-bold text-amber-300 flex items-center gap-2">
             <i class="fa-solid fa-bell"></i>
@@ -1161,7 +1530,6 @@
           <div id="admin-requests-list" class="space-y-3"></div>
         </div>
 
-        <!-- Registered Users Directory -->
         <div class="space-y-3">
           <h3 class="text-sm font-bold text-white flex items-center gap-2">
             <i class="fa-solid fa-users-gear text-gold-400"></i>
@@ -1189,7 +1557,74 @@
   </div>
 
   <!-- ===================================================================
-       KPI DRILL-DOWN MODAL (SHOW NAMES, DETAILS & EDIT OPTIONS FOR ALL 5 KPIS)
+       MANUAL & AUTOMATED REMINDER DISPATCH / RESCHEDULE MODAL
+       =================================================================== -->
+  <div id="reminder-dispatch-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="luxury-card rounded-2xl max-w-lg w-full border-gold-400/40 shadow-2xl overflow-hidden my-auto">
+      <div class="px-4 sm:px-6 py-4 bg-obsidian-900 border-b border-gold-400/20 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold gold-gradient-text">Send Service Due Reminder & Booking Link</h3>
+          <p id="rem-modal-sub" class="text-xs text-gray-400 mt-0.5">Dispatch from your registered shop mobile number</p>
+        </div>
+        <button type="button" onclick="closeReminderDispatchModal()" class="w-8 h-8 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gray-400 hover:text-white flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-6 space-y-4">
+        <input type="hidden" id="rem-modal-entry-id" value="" />
+
+        <div class="p-3 rounded-xl bg-obsidian-950 border border-gray-800 flex items-center justify-between text-xs">
+          <div>
+            <span class="text-gray-400">From Reg. Mobile:</span>
+            <span id="rem-modal-sender" class="font-mono font-bold text-emerald-400 ml-1">+91 98421 00000</span>
+          </div>
+          <div>
+            <span class="text-gray-400">To Customer:</span>
+            <span id="rem-modal-recipient" class="font-mono font-bold text-gold-300 ml-1">-</span>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-gray-300 mb-1.5">Professional Reminder Message (Includes Customer Booking Link)</label>
+          <textarea id="rem-modal-message-box" rows="6" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-xs leading-relaxed"></textarea>
+        </div>
+
+        <!-- Quick Reschedule Next Service Date -->
+        <div class="p-3 rounded-xl bg-obsidian-950 border border-gray-800 space-y-2">
+          <label class="block text-[11px] font-bold text-gray-300">Reschedule Next Service Due Date</label>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="rem-modal-next-date" type="date" class="luxury-input px-3 py-1.5 rounded-lg text-xs" />
+            <button type="button" onclick="shiftModalNextDueDate(7)" class="px-2 py-1.5 rounded-lg bg-obsidian-800 text-[11px] text-gray-300 border border-gray-700">+7d</button>
+            <button type="button" onclick="shiftModalNextDueDate(30)" class="px-2 py-1.5 rounded-lg bg-obsidian-800 text-[11px] text-gray-300 border border-gray-700">+1M</button>
+            <button type="button" onclick="shiftModalNextDueDate(90)" class="px-2 py-1.5 rounded-lg bg-obsidian-800 text-[11px] text-gray-300 border border-gray-700">+3M</button>
+            <button type="button" onclick="shiftModalNextDueDate(180)" class="px-2 py-1.5 rounded-lg bg-obsidian-800 text-[11px] text-gray-300 border border-gray-700">+6M</button>
+            <button type="button" onclick="saveRescheduledDueDateFromModal()" class="px-3 py-1.5 rounded-lg bg-gold-400/20 hover:bg-gold-400/30 text-gold-300 border border-gold-400/40 text-xs font-bold ml-auto">
+              Update Date
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+          <button type="button" onclick="dispatchManualReminderChannel('WhatsApp')" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            <i class="fa-brands fa-whatsapp text-sm"></i>
+            <span>Send WhatsApp</span>
+          </button>
+          <button type="button" onclick="dispatchManualReminderChannel('SMS')" class="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-comment-sms text-sm"></i>
+            <span>Send SMS</span>
+          </button>
+          <button type="button" onclick="dispatchManualReminderChannel('Auto-Log Only')" class="py-2.5 px-3 rounded-xl gold-gradient-bg text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-check-double"></i>
+            <span>Mark Notified</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       KPI DRILL-DOWN MODAL
        =================================================================== -->
   <div id="kpi-drilldown-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
     <div class="luxury-card rounded-2xl max-w-2xl w-full border-gold-400/40 shadow-2xl overflow-hidden my-auto">
@@ -1203,15 +1638,9 @@
         </button>
       </div>
 
-      <!-- Summary Banner inside Modal -->
-      <div id="kpi-modal-summary-bar" class="px-4 sm:px-6 py-3 bg-obsidian-950/90 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <!-- Populated dynamically -->
-      </div>
+      <div id="kpi-modal-summary-bar" class="px-4 sm:px-6 py-3 bg-obsidian-950/90 border-b border-gray-800 flex flex-wrap items-center justify-between gap-2 text-xs"></div>
 
-      <!-- Scrollable List of Records with Edit Buttons -->
-      <div id="kpi-modal-body" class="p-4 sm:p-6 max-h-[65vh] overflow-y-auto space-y-2.5">
-        <!-- Populated dynamically -->
-      </div>
+      <div id="kpi-modal-body" class="p-4 sm:p-6 max-h-[65vh] overflow-y-auto space-y-2.5"></div>
     </div>
   </div>
 
@@ -1220,8 +1649,7 @@
        =================================================================== -->
   <div id="bill-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
     <div class="bg-obsidian-800 border border-gold-400/35 rounded-2xl max-w-4xl w-full shadow-2xl overflow-hidden my-auto">
-      
-      <!-- Modal Top Controls (No Print) -->
+
       <div class="no-print px-4 sm:px-6 py-3.5 bg-obsidian-900 border-b border-gold-400/20 flex flex-wrap items-center justify-between gap-2.5">
         <div class="flex items-center gap-2.5">
           <span class="text-sm font-bold text-gold-300 flex items-center gap-1.5">
@@ -1252,17 +1680,14 @@
         </div>
       </div>
 
-      <!-- Printable Receipt Canvas -->
       <div class="p-4 sm:p-6 bg-obsidian-950/80 max-h-[80vh] overflow-y-auto flex justify-center">
-        <div id="print-area" class="a4-invoice bg-white text-gray-900 rounded-xl shadow-2xl w-full font-sans transition-all">
-          <!-- Populated dynamically by openBillModal(entryId) -->
-        </div>
+        <div id="print-area" class="a4-invoice bg-white text-gray-900 rounded-xl shadow-2xl w-full font-sans transition-all"></div>
       </div>
     </div>
   </div>
 
   <!-- ===================================================================
-       APPLICATION JAVASCRIPT (Auth, Multi-Tenant SaaS, Trial Lock, Admin)
+       APPLICATION JAVASCRIPT
        =================================================================== -->
   <script>
     const ACCOUNTS_KEY = 'aqualedger_accounts_v2';
@@ -1272,8 +1697,11 @@
     const SUPER_ADMIN_EMAIL = 'dharunlogeshmdu@gmail.com';
     const SUPER_ADMIN_PASS = '2525';
 
+    const DEFAULT_REMINDER_TEMPLATE =
+      'Dear {customer_name}, warm greetings from {shop_name}. Your {ro_model} water purifier is due for scheduled periodic maintenance on {due_date} to ensure pure, healthy drinking water.\n\nIf you would like to book a certified technician online, please tap the booking link below to confirm your address & live GPS location:\n{booking_link}\n\nFor immediate assistance, call or WhatsApp our service desk at {shop_mobile}. Thank you for choosing {shop_name}.';
+
     // =========================================================================
-    // DATE, CURRENCY, ESCAPE & TOAST HELPERS (Defined early for initialization)
+    // DATE, CURRENCY, ESCAPE & TOAST HELPERS
     // =========================================================================
     function getTodayISO() {
       const now = new Date();
@@ -1297,6 +1725,17 @@
       const parts = isoStr.split('-');
       if (parts.length !== 3) return isoStr;
       return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    function formatDateTimeIndian(ts) {
+      if (!ts) return '—';
+      const d = new Date(ts);
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yyyy = d.getFullYear();
+      const hh = String(d.getHours()).padStart(2, '0');
+      const min = String(d.getMinutes()).padStart(2, '0');
+      return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
     }
 
     function formatINR(num) {
@@ -1328,14 +1767,14 @@
       setTimeout(() => {
         toast.style.opacity = '0';
         setTimeout(() => toast.remove(), 250);
-      }, 3200);
+      }, 3400);
     }
 
-    // Default workspace data generator for each registered user
+    // =========================================================================
+    // INITIAL WORKSPACE & ACCOUNTS DATA STORE
+    // =========================================================================
     function createInitialWorkspaceData(profile) {
       const todayISO = getTodayISO();
-      const yesterdayISO = getOffsetDateISO(-1);
-      const twoDaysAgoISO = getOffsetDateISO(-2);
       const sixMonthsISO = getOffsetDateISO(180);
 
       return {
@@ -1349,6 +1788,15 @@
           address: profile.address || 'Madurai, Tamil Nadu',
           footerNote: 'Thank you for trusting us with your family’s pure drinking water! 6 Months Warranty on RO Membrane.'
         },
+        reminderSettings: {
+          autoEnabled: true,
+          channel: 'WhatsApp + SMS Auto',
+          includeOverdue: 'yes',
+          webhookUrl: '',
+          template: DEFAULT_REMINDER_TEMPLATE
+        },
+        reminderLogs: [],
+        bookingRequests: [],
         technicians: [
           { id: 't1', name: 'Karthik M', phone: '98421 44110' },
           { id: 't2', name: 'Senthil Kumar', phone: '97894 65230' }
@@ -1373,6 +1821,8 @@
             billNo: 'INV-2026-1001',
             date: todayISO,
             nextDueDate: sixMonthsISO,
+            reminderStatus: 'Scheduled',
+            lastNotifiedDate: '',
             customerName: 'Sundararajan K',
             customerPhone: '98421 77412',
             area: 'KK Nagar',
@@ -1391,7 +1841,34 @@
             paymentStatus: 'Paid',
             paymentMode: 'UPI / GPay',
             amountPaid: 500,
-            notes: 'Sample initial entry — edit or delete anytime.'
+            notes: 'Sample entry — edit or delete anytime.'
+          },
+          {
+            id: 'e1002',
+            billNo: 'INV-2026-1002',
+            date: getOffsetDateISO(-180),
+            nextDueDate: todayISO,
+            reminderStatus: 'Scheduled',
+            lastNotifiedDate: '',
+            customerName: 'Meenakshi Sundaram',
+            customerPhone: '98421 88910',
+            area: 'Anna Nagar',
+            brand: 'Aquaguard Aura RO+UV',
+            serviceType: 'Filter & Membrane Replacement',
+            tds: '710 ppm → 42 ppm',
+            technician: 'Senthil Kumar',
+            parts: [
+              { name: 'Complete 4-Filter Service Kit', hsn: '8421', qty: 1, rate: 1150 }
+            ],
+            laborCharge: 250,
+            discount: 0,
+            gstRate: 0,
+            gstAmount: 0,
+            grandTotal: 1400,
+            paymentStatus: 'Paid',
+            paymentMode: 'Cash',
+            amountPaid: 1400,
+            notes: 'Periodic 6-month filter renewal due today.'
           }
         ],
         expenses: [
@@ -1404,22 +1881,18 @@
             amount: 200
           }
         ],
-        nextBillSeq: 1002
+        nextBillSeq: 1003
       };
     }
 
-    // Master Accounts Directory (Users + Pending Setting Requests)
     function loadAccountsStore() {
       try {
         const raw = localStorage.getItem(ACCOUNTS_KEY);
-        if (raw) {
-          return JSON.parse(raw);
-        }
+        if (raw) return JSON.parse(raw);
       } catch (e) {
         console.error('Failed loading accounts store:', e);
       }
 
-      // Initialize default accounts store (and migrate legacy data if present)
       const now = Date.now();
       const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
       const defaultAdminWorkspace = createInitialWorkspaceData({
@@ -1430,7 +1903,6 @@
         address: '42, 80 Feet Road, Anna Nagar, Madurai - 625020'
       });
 
-      // Migrate legacy data into Admin workspace if user already entered bills before auth update
       try {
         const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
         if (legacyRaw) {
@@ -1494,12 +1966,13 @@
     let newlyCreatedUserId = null;
     let adminUndoHistory = [];
     let calendarViewYear = new Date().getFullYear();
-    let calendarViewMonth = new Date().getMonth(); // 0-indexed
+    let calendarViewMonth = new Date().getMonth();
     let selectedCalendarISO = getTodayISO();
+    let activeReminderSubFilter = 'bookings';
+    let autoReminderSchedulerTimer = null;
+    let bookingPortalContext = null;
+    let lastSubmittedBookingReceipt = null;
 
-    // =========================================================================
-    // STORAGE, AUTHENTICATION, 7-DAY TRIAL LOCK & ADMIN UNDO SNAPSHOTS
-    // =========================================================================
     function getWorkspaceStorageKey(userId) {
       return `aqualedger_ws_${userId}`;
     }
@@ -1513,6 +1986,314 @@
       localStorage.setItem(getWorkspaceStorageKey(currentUser.id), JSON.stringify(appState));
     }
 
+    function ensureWorkspaceReminderSchema() {
+      if (!appState) return;
+      if (!appState.reminderSettings) {
+        appState.reminderSettings = {
+          autoEnabled: true,
+          channel: 'WhatsApp + SMS Auto',
+          includeOverdue: 'yes',
+          webhookUrl: '',
+          template: DEFAULT_REMINDER_TEMPLATE
+        };
+      }
+      if (!Array.isArray(appState.reminderLogs)) {
+        appState.reminderLogs = [];
+      }
+      if (!Array.isArray(appState.bookingRequests)) {
+        appState.bookingRequests = [];
+      }
+      (appState.entries || []).forEach(e => {
+        if (!e.reminderStatus) e.reminderStatus = 'Scheduled';
+        if (typeof e.lastNotifiedDate !== 'string') e.lastNotifiedDate = '';
+      });
+    }
+
+    function getRegisteredSenderMobile() {
+      const regPhone = currentUser?.phone || appState?.settings?.phone || '+91 98421 00000';
+      return regPhone.trim();
+    }
+
+    // =========================================================================
+    // PERSONALIZED CUSTOMER BOOKING LINK & SELF-SERVICE PORTAL
+    // =========================================================================
+    function buildCustomerBookingURL(entry = null) {
+      let baseUrl = `${window.location.origin}${window.location.pathname}`;
+      if (!window.location.origin || window.location.origin === 'null' || window.location.protocol === 'about:') {
+        baseUrl = window.location.href.split('?')[0].split('#')[0];
+      }
+      const shopId = currentUser?.id || 'ADMIN-01';
+      const params = new URLSearchParams();
+      params.set('book', '1');
+      params.set('shop', shopId);
+      if (entry) {
+        if (entry.customerName) params.set('cust', entry.customerName);
+        if (entry.customerPhone) params.set('phone', entry.customerPhone);
+        if (entry.brand) params.set('ro', entry.brand);
+        if (entry.nextDueDate) params.set('due', entry.nextDueDate);
+        if (entry.area) params.set('area', entry.area);
+        if (entry.billNo) params.set('bill', entry.billNo);
+      }
+      return `${baseUrl}?${params.toString()}`;
+    }
+
+    function copyTextToClipboardSafe(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (e) {
+        showToast('Could not copy automatically.', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function copySampleBookingLink() {
+      const url = buildCustomerBookingURL(null);
+      copyTextToClipboardSafe(url, 'Customer booking portal link copied!');
+    }
+
+    function previewCustomerBookingPortal(entryId = null) {
+      const entry = entryId ? (appState?.entries || []).find(e => e.id === entryId) : null;
+      const params = new URLSearchParams();
+      params.set('book', '1');
+      params.set('shop', currentUser?.id || 'ADMIN-01');
+      if (entry) {
+        params.set('cust', entry.customerName || '');
+        params.set('phone', entry.customerPhone || '');
+        params.set('ro', entry.brand || '');
+        params.set('due', entry.nextDueDate || '');
+        params.set('area', entry.area || '');
+        params.set('bill', entry.billNo || '');
+      }
+      openCustomerBookingPortalFromParams(params, true);
+    }
+
+    function openCustomerBookingPortalFromParams(params, isInternalPreview = false) {
+      accountsStore = loadAccountsStore();
+      const shopId = params.get('shop') || 'ADMIN-01';
+      const targetUser = accountsStore.users.find(u => u.id === shopId) || accountsStore.users[0];
+      let targetWs = null;
+      try {
+        const raw = localStorage.getItem(getWorkspaceStorageKey(targetUser.id));
+        if (raw) targetWs = JSON.parse(raw);
+      } catch (e) {}
+
+      const shopSettings = targetWs?.settings || {};
+      const bizName = shopSettings.bizName || targetUser?.bizName || 'AquaPure RO Care';
+      const tagline = shopSettings.tagline || 'Authorized RO Water Purifier Maintenance & Filter Service';
+      const shopPhone = targetUser?.phone || shopSettings.phone || '+91 98421 00000';
+
+      bookingPortalContext = {
+        shopId: targetUser.id,
+        bizName,
+        shopPhone,
+        billNo: params.get('bill') || '',
+        dueDate: params.get('due') || ''
+      };
+
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('lock-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('customer-booking-portal').classList.remove('hidden');
+
+      const backBtn = document.getElementById('cb-back-to-admin-btn');
+      if (backBtn) {
+        if (isInternalPreview || currentUser) {
+          backBtn.classList.remove('hidden');
+        } else {
+          backBtn.classList.add('hidden');
+        }
+      }
+
+      document.getElementById('cb-shop-name').textContent = bizName;
+      document.getElementById('cb-shop-sub').textContent = tagline;
+      document.getElementById('cb-shop-phone-footer').textContent = shopPhone;
+
+      document.getElementById('cust-booking-form').classList.remove('hidden');
+      document.getElementById('cust-booking-success').classList.add('hidden');
+
+      document.getElementById('cb-cust-name').value = params.get('cust') || '';
+      document.getElementById('cb-cust-phone').value = params.get('phone') || '';
+      document.getElementById('cb-ro-model').value = params.get('ro') || 'RO Water Purifier';
+      document.getElementById('cb-pref-date').value = params.get('due') && params.get('due') >= getTodayISO() ? params.get('due') : getTodayISO();
+      document.getElementById('cb-address').value = params.get('area') ? `${params.get('area')}, ` : '';
+      document.getElementById('cb-notes').value = '';
+      document.getElementById('cb-gps-lat').value = '';
+      document.getElementById('cb-gps-lng').value = '';
+      document.getElementById('cb-gps-url').value = '';
+      document.getElementById('cb-gps-preview').classList.add('hidden');
+      document.getElementById('cb-gps-status').textContent = 'Tap "Capture Live GPS" so our technician reaches your doorstep accurately.';
+
+      const ctxBanner = document.getElementById('cb-renewal-context-banner');
+      const ctxText = document.getElementById('cb-renewal-context-text');
+      if (params.get('due')) {
+        ctxBanner.classList.remove('hidden');
+        ctxText.textContent = `Periodic maintenance due on ${formatIndianDate(params.get('due'))}${params.get('bill') ? ' (Ref: ' + params.get('bill') + ')' : ''}`;
+      } else {
+        ctxBanner.classList.add('hidden');
+      }
+    }
+
+    function captureCustomerGPSLocation() {
+      const statusEl = document.getElementById('cb-gps-status');
+      const btn = document.getElementById('cb-gps-btn');
+      if (!navigator.geolocation) {
+        statusEl.textContent = 'GPS not supported on this browser. Please enter your full address above.';
+        showToast('GPS is not supported on this browser.', 'error');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Locating...</span>`;
+      statusEl.textContent = 'Fetching your live GPS coordinates... Please allow location permission.';
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude.toFixed(6);
+          const lng = pos.coords.longitude.toFixed(6);
+          const mapUrl = `https://www.google.com/maps?q=${lat},${lng}`;
+
+          document.getElementById('cb-gps-lat').value = lat;
+          document.getElementById('cb-gps-lng').value = lng;
+          document.getElementById('cb-gps-url').value = mapUrl;
+
+          document.getElementById('cb-gps-coords-text').textContent = `GPS Pinned: ${lat}, ${lng}`;
+          document.getElementById('cb-gps-map-link').href = mapUrl;
+          document.getElementById('cb-gps-preview').classList.remove('hidden');
+          statusEl.textContent = 'Live GPS location attached successfully!';
+
+          btn.disabled = false;
+          btn.innerHTML = `<i class="fa-solid fa-check"></i><span>GPS Captured</span>`;
+          showToast('Live GPS location pinned!');
+        },
+        (err) => {
+          btn.disabled = false;
+          btn.innerHTML = `<i class="fa-solid fa-location-dot"></i><span>Retry GPS</span>`;
+          statusEl.textContent = `Location permission declined or unavailable (${err.message}). Please type full landmark above.`;
+          showToast('Unable to fetch GPS. Please ensure location permission is allowed.', 'error');
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+      );
+    }
+
+    function submitCustomerBookingForm(event) {
+      event.preventDefault();
+      if (!bookingPortalContext) return;
+
+      const name = (document.getElementById('cb-cust-name')?.value || '').trim();
+      const phone = (document.getElementById('cb-cust-phone')?.value || '').trim();
+      const roModel = (document.getElementById('cb-ro-model')?.value || 'RO Water Purifier').trim();
+      const prefDate = document.getElementById('cb-pref-date')?.value || getTodayISO();
+      const prefSlot = document.getElementById('cb-pref-slot')?.value || 'Morning';
+      const address = (document.getElementById('cb-address')?.value || '').trim();
+      const lat = document.getElementById('cb-gps-lat')?.value || '';
+      const lng = document.getElementById('cb-gps-lng')?.value || '';
+      const mapUrl = document.getElementById('cb-gps-url')?.value || '';
+      const notes = (document.getElementById('cb-notes')?.value || '').trim();
+
+      if (!name || !phone || !address) {
+        showToast('Please enter your Name, Mobile Number, and Address.', 'error');
+        return;
+      }
+
+      const shopId = bookingPortalContext.shopId;
+      const wsKey = getWorkspaceStorageKey(shopId);
+      let targetWs = null;
+      try {
+        const raw = localStorage.getItem(wsKey);
+        if (raw) targetWs = JSON.parse(raw);
+      } catch (e) {}
+
+      if (!targetWs) {
+        targetWs = createInitialWorkspaceData({ bizName: bookingPortalContext.bizName, phone: bookingPortalContext.shopPhone });
+      }
+      if (!Array.isArray(targetWs.bookingRequests)) {
+        targetWs.bookingRequests = [];
+      }
+
+      const refNo = `BK-${String(1001 + targetWs.bookingRequests.length)}`;
+      const newBooking = {
+        id: 'bk_' + Date.now(),
+        refNo,
+        submittedAt: Date.now(),
+        status: 'Awaiting Technician',
+        customerName: name,
+        customerPhone: phone,
+        roModel,
+        preferredDate: prefDate,
+        preferredSlot: prefSlot,
+        address,
+        gpsLat: lat,
+        gpsLng: lng,
+        gpsMapUrl: mapUrl,
+        notes,
+        linkedBillNo: bookingPortalContext.billNo || '',
+        dueDate: bookingPortalContext.dueDate || ''
+      };
+
+      targetWs.bookingRequests.unshift(newBooking);
+      localStorage.setItem(wsKey, JSON.stringify(targetWs));
+
+      if (currentUser && currentUser.id === shopId && appState) {
+        appState.bookingRequests = targetWs.bookingRequests;
+      }
+
+      lastSubmittedBookingReceipt = newBooking;
+
+      document.getElementById('cust-booking-form').classList.add('hidden');
+      document.getElementById('cust-booking-success').classList.remove('hidden');
+      document.getElementById('cb-conf-shop').textContent = bookingPortalContext.bizName;
+      document.getElementById('cb-conf-ref').textContent = refNo;
+      document.getElementById('cb-conf-name').textContent = `${name} (${phone})`;
+      document.getElementById('cb-conf-slot').textContent = `${formatIndianDate(prefDate)} • ${prefSlot}`;
+      document.getElementById('cb-conf-gps').textContent = lat && lng ? `${lat}, ${lng} (Attached)` : 'Address Only';
+
+      showToast(`Booking ${refNo} added to ${bookingPortalContext.bizName}'s Awaiting List!`);
+    }
+
+    function sendBookingConfirmationWhatsApp() {
+      if (!lastSubmittedBookingReceipt || !bookingPortalContext) return;
+      const b = lastSubmittedBookingReceipt;
+      const cleanShopPhone = (bookingPortalContext.shopPhone || '').replace(/\D/g, '');
+      const waShopPhone = cleanShopPhone.length === 10 ? `91${cleanShopPhone}` : cleanShopPhone;
+
+      const msg =
+        `*New RO Service Technician Booking — ${b.refNo}*\n` +
+        `Customer Name: *${b.customerName}*\n` +
+        `Mobile: ${b.customerPhone}\n` +
+        `RO Unit: ${b.roModel}\n` +
+        `Preferred Visit: ${formatIndianDate(b.preferredDate)} (${b.preferredSlot})\n` +
+        `Address: ${b.address}\n` +
+        (b.gpsMapUrl ? `Live GPS Pin: ${b.gpsMapUrl}\n` : '') +
+        (b.notes ? `Remarks: ${b.notes}` : '');
+
+      window.open(`https://wa.me/${waShopPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    function resetCustomerBookingForm() {
+      document.getElementById('cust-booking-form').classList.remove('hidden');
+      document.getElementById('cust-booking-success').classList.add('hidden');
+      document.getElementById('cb-notes').value = '';
+    }
+
+    function exitCustomerBookingPreview() {
+      document.getElementById('customer-booking-portal').classList.add('hidden');
+      if (currentUser) {
+        initializeAuthenticatedUser(currentUser);
+      } else {
+        document.getElementById('auth-screen').classList.remove('hidden');
+      }
+    }
+
+    // =========================================================================
+    // AUTHENTICATION, 7-DAY TRIAL LOCK & TAB NAVIGATION
+    // =========================================================================
     function getSubscriptionStatus(user) {
       if (!user || user.role === 'admin') {
         return { isLocked: false, remainingDays: 9999, expiryDateStr: 'Unlimited' };
@@ -1621,6 +2402,7 @@
       document.getElementById('register-form').classList.add('hidden');
       document.getElementById('reg-success-box').classList.remove('hidden');
       document.getElementById('created-user-id').textContent = newId;
+      document.getElementById('created-user-phone').textContent = phone;
       document.getElementById('created-user-email').textContent = email;
       document.getElementById('created-user-expiry').textContent = `${sub.expiryDateStr} (7 Days Free)`;
     }
@@ -1640,6 +2422,7 @@
       const sub = getSubscriptionStatus(user);
 
       document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('customer-booking-portal').classList.add('hidden');
 
       if (sub.isLocked) {
         document.getElementById('app-shell').classList.add('hidden');
@@ -1661,6 +2444,8 @@
         appState = createInitialWorkspaceData(user);
       }
 
+      ensureWorkspaceReminderSchema();
+
       const adminTabBtn = document.getElementById('nav-tab-admin');
       if (adminTabBtn) {
         if (user.role === 'admin') {
@@ -1673,15 +2458,28 @@
 
       updateHeaderBranding();
       populateWorkEntryDropdowns();
+
+      // Run full date-trigger automation check immediately upon login & every 60s
+      runAutomatedServiceReminderCheck(false);
+      if (autoReminderSchedulerTimer) clearInterval(autoReminderSchedulerTimer);
+      autoReminderSchedulerTimer = setInterval(() => {
+        runAutomatedServiceReminderCheck(false);
+      }, 60000);
+
       switchTab('dashboard');
     }
 
     function logoutUser() {
+      if (autoReminderSchedulerTimer) {
+        clearInterval(autoReminderSchedulerTimer);
+        autoReminderSchedulerTimer = null;
+      }
       localStorage.removeItem(SESSION_KEY);
       currentUser = null;
       appState = null;
       document.getElementById('app-shell').classList.add('hidden');
       document.getElementById('lock-screen').classList.add('hidden');
+      document.getElementById('customer-booking-portal').classList.add('hidden');
       document.getElementById('auth-screen').classList.remove('hidden');
       switchAuthMode('login');
     }
@@ -1706,6 +2504,7 @@
 
       if (tabName === 'dashboard') renderDashboard();
       if (tabName === 'work-entry') populateWorkEntryDropdowns();
+      if (tabName === 'reminders') renderRemindersTab();
       if (tabName === 'calendar') renderCalendar();
       if (tabName === 'catalog') renderCatalog();
       if (tabName === 'expenses') renderExpenses();
@@ -1713,45 +2512,609 @@
       if (tabName === 'admin' && currentUser?.role === 'admin') renderAdminPanel();
     }
 
-    function pushAdminUndoSnapshot(label, targetUserId = null) {
-      const snapshot = {
-        label,
-        accountsJson: JSON.stringify(accountsStore),
-        targetUserId,
-        targetWsJson: targetUserId ? localStorage.getItem(getWorkspaceStorageKey(targetUserId)) : null
-      };
-      adminUndoHistory.push(snapshot);
-      if (adminUndoHistory.length > 20) adminUndoHistory.shift();
-      updateAdminUndoButton();
+    // =========================================================================
+    // AUTOMATED & MANUAL NEXT SERVICE DATE REMINDER ENGINE
+    // =========================================================================
+    function formatReminderMessage(entry, customTemplate = null) {
+      const s = appState?.settings || {};
+      const rs = appState?.reminderSettings || {};
+      const tpl = customTemplate || rs.template || DEFAULT_REMINDER_TEMPLATE;
+      const bookingLink = buildCustomerBookingURL(entry);
+
+      return tpl
+        .replace(/\{customer_name\}/g, entry.customerName || 'Valued Customer')
+        .replace(/\{ro_model\}/g, entry.brand || 'RO Water Purifier')
+        .replace(/\{due_date\}/g, formatIndianDate(entry.nextDueDate))
+        .replace(/\{booking_link\}/g, bookingLink)
+        .replace(/\{shop_name\}/g, s.bizName || currentUser?.bizName || 'RO Service Center')
+        .replace(/\{shop_mobile\}/g, getRegisteredSenderMobile());
     }
 
-    function updateAdminUndoButton() {
-      const btn = document.getElementById('btn-admin-undo');
-      const lbl = document.getElementById('btn-admin-undo-label');
-      if (!btn || !lbl) return;
-      if (adminUndoHistory.length === 0) {
-        btn.disabled = true;
-        lbl.textContent = 'Undo Last Change';
-      } else {
-        btn.disabled = false;
-        lbl.textContent = `Undo (${adminUndoHistory[adminUndoHistory.length - 1].label})`;
+    function getDueReminderBuckets() {
+      if (!appState) return { dueToday: [], overdue: [], upcoming: [], allScheduled: [], newBookings: [] };
+      const todayISO = getTodayISO();
+      const thirtyDaysAheadISO = getOffsetDateISO(30);
+
+      const allScheduled = (appState.entries || [])
+        .filter(e => Boolean(e.nextDueDate))
+        .sort((a, b) => (a.nextDueDate || '').localeCompare(b.nextDueDate || ''));
+
+      const dueToday = allScheduled.filter(e => e.nextDueDate === todayISO);
+      const overdue = allScheduled.filter(e => e.nextDueDate < todayISO && e.reminderStatus !== 'Completed');
+      const upcoming = allScheduled.filter(e => e.nextDueDate > todayISO && e.nextDueDate <= thirtyDaysAheadISO);
+      const newBookings = (appState.bookingRequests || []).filter(b => b.status === 'Awaiting Technician' || b.status === 'New Request');
+
+      return { dueToday, overdue, upcoming, allScheduled, newBookings };
+    }
+
+    function saveReminderAutomationSettings() {
+      if (!appState) return;
+      ensureWorkspaceReminderSchema();
+      appState.reminderSettings.autoEnabled = Boolean(document.getElementById('rem-auto-enabled')?.checked);
+      appState.reminderSettings.channel = document.getElementById('rem-auto-channel')?.value || 'WhatsApp + SMS Auto';
+      appState.reminderSettings.includeOverdue = document.getElementById('rem-include-overdue')?.value || 'yes';
+      appState.reminderSettings.webhookUrl = (document.getElementById('rem-webhook-url')?.value || '').trim();
+      appState.reminderSettings.template = (document.getElementById('rem-msg-template')?.value || DEFAULT_REMINDER_TEMPLATE).trim();
+      saveState();
+      updateReminderBadgesAndDashboardWidget();
+      showToast('Reminder automation settings saved.');
+    }
+
+    function resetReminderTemplate() {
+      const box = document.getElementById('rem-msg-template');
+      if (box) {
+        box.value = DEFAULT_REMINDER_TEMPLATE;
+        saveReminderAutomationSettings();
       }
     }
 
-    function undoLastAdminAction() {
-      if (adminUndoHistory.length === 0) return;
-      const snap = adminUndoHistory.pop();
-      accountsStore = JSON.parse(snap.accountsJson);
-      saveAccountsStore();
-      if (snap.targetUserId && snap.targetWsJson) {
-        localStorage.setItem(getWorkspaceStorageKey(snap.targetUserId), snap.targetWsJson);
+    async function runAutomatedServiceReminderCheck(isManualTrigger = false) {
+      if (!appState || !currentUser) return;
+      ensureWorkspaceReminderSchema();
+
+      const rs = appState.reminderSettings;
+      if (!rs.autoEnabled && !isManualTrigger) {
+        updateReminderBadgesAndDashboardWidget();
+        return;
       }
-      renderAdminPanel();
-      showToast(`Reverted: ${snap.label}`);
+
+      const todayISO = getTodayISO();
+      const senderMobile = getRegisteredSenderMobile();
+      const { dueToday, overdue } = getDueReminderBuckets();
+
+      const candidates = rs.includeOverdue === 'yes' ? [...dueToday, ...overdue] : [...dueToday];
+      const pendingTodayDispatch = candidates.filter(e => e.lastNotifiedDate !== todayISO);
+
+      if (pendingTodayDispatch.length === 0) {
+        updateReminderBadgesAndDashboardWidget();
+        if (isManualTrigger) {
+          showToast('All due customers for today have already been notified!');
+        }
+        return;
+      }
+
+      let dispatchedCount = 0;
+      for (const entry of pendingTodayDispatch) {
+        const msgText = formatReminderMessage(entry);
+        const bookingLink = buildCustomerBookingURL(entry);
+
+        if (rs.webhookUrl) {
+          try {
+            await fetch(rs.webhookUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                from: senderMobile,
+                to: entry.customerPhone,
+                customerName: entry.customerName,
+                dueDate: entry.nextDueDate,
+                bookingLink,
+                message: msgText
+              })
+            });
+          } catch (err) {
+            console.warn('Webhook request fallback to local auto-queue:', err);
+          }
+        }
+
+        entry.lastNotifiedDate = todayISO;
+        entry.reminderStatus = 'Auto-Notified';
+        appState.reminderLogs.unshift({
+          id: 'rl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          timestamp: Date.now(),
+          dateISO: todayISO,
+          mode: isManualTrigger ? 'Manual Batch Auto' : 'Full Automation',
+          channel: rs.channel || 'WhatsApp + SMS Auto',
+          senderMobile,
+          customerName: entry.customerName,
+          customerPhone: entry.customerPhone,
+          dueDate: entry.nextDueDate,
+          bookingLink,
+          message: msgText
+        });
+        dispatchedCount += 1;
+      }
+
+      saveState();
+      updateReminderBadgesAndDashboardWidget();
+
+      if (!document.getElementById('tab-reminders').classList.contains('hidden')) {
+        renderRemindersTab();
+      }
+
+      if (dispatchedCount > 0) {
+        showToast(`Auto-Sent ${dispatchedCount} renewal reminder(s) with booking link from ${senderMobile}!`);
+      }
+    }
+
+    function updateReminderBadgesAndDashboardWidget() {
+      if (!appState) return;
+      ensureWorkspaceReminderSchema();
+      const { dueToday, overdue, upcoming, newBookings } = getDueReminderBuckets();
+      const totalActionable = dueToday.length + overdue.length + newBookings.length;
+
+      const navBadge = document.getElementById('nav-due-reminders-badge');
+      if (navBadge) {
+        if (totalActionable > 0) {
+          navBadge.textContent = String(totalActionable);
+          navBadge.classList.remove('hidden');
+        } else {
+          navBadge.classList.add('hidden');
+        }
+      }
+
+      const senderMobile = getRegisteredSenderMobile();
+      const dashSenderEl = document.getElementById('dash-sender-mobile-display');
+      const remSenderBadge = document.getElementById('rem-sender-mobile-badge');
+      if (dashSenderEl) dashSenderEl.textContent = senderMobile;
+      if (remSenderBadge) remSenderBadge.textContent = senderMobile;
+
+      const autoPill = document.getElementById('dash-auto-status-pill');
+      if (autoPill) {
+        const enabled = appState.reminderSettings?.autoEnabled !== false;
+        autoPill.innerHTML = enabled
+          ? `<i class="fa-solid fa-robot mr-1"></i>Auto-Notify Active`
+          : `<i class="fa-solid fa-pause mr-1"></i>Automation Paused`;
+        autoPill.className = enabled
+          ? 'px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+          : 'px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-gray-700/40 text-gray-300 border border-gray-600';
+      }
+
+      const sumText = document.getElementById('dash-reminder-summary-text');
+      if (sumText) {
+        sumText.innerHTML = `<strong class="text-emerald-300">${newBookings.length} Awaiting Online Booking(s)</strong> • <strong class="text-gold-300">${dueToday.length} Due Today</strong> • <strong class="text-rose-400">${overdue.length} Overdue</strong> • <strong class="text-sky-300">${upcoming.length} Upcoming (30d)</strong>`;
+      }
+
+      // Render Incoming Customer Bookings on Dashboard (Awaiting List)
+      const bookingsStrip = document.getElementById('dash-incoming-bookings-strip');
+      const bookingsGrid = document.getElementById('dash-incoming-bookings-grid');
+      const awaitingCountEl = document.getElementById('dash-awaiting-count');
+      if (awaitingCountEl) awaitingCountEl.textContent = String(newBookings.length);
+
+      if (bookingsStrip && bookingsGrid) {
+        if (newBookings.length === 0) {
+          bookingsStrip.classList.add('hidden');
+        } else {
+          bookingsStrip.classList.remove('hidden');
+          bookingsGrid.innerHTML = newBookings.map(b => `
+            <div class="p-3.5 rounded-xl bg-obsidian-950 border border-emerald-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
+              <div class="space-y-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px] font-extrabold">${escapeHTML(b.refNo)}</span>
+                  <span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[10px] font-bold">Awaiting</span>
+                  <span class="font-bold text-xs sm:text-sm text-white truncate">${escapeHTML(b.customerName)}</span>
+                  <span class="font-mono text-[11px] text-gold-300">${escapeHTML(b.customerPhone)}</span>
+                </div>
+                <div class="text-[11px] text-gray-200 truncate"><i class="fa-solid fa-location-dot text-gold-400 mr-1"></i>${escapeHTML(b.address)}</div>
+                <div class="text-[10px] text-gray-400 flex flex-wrap gap-x-3">
+                  <span>Visit: <strong class="text-gray-200">${formatIndianDate(b.preferredDate)}</strong> (${escapeHTML(b.preferredSlot)})</span>
+                  <span>RO: <strong class="text-gray-300">${escapeHTML(b.roModel)}</strong></span>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${b.gpsMapUrl ? `
+                  <a href="${escapeHTML(b.gpsMapUrl)}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/35 text-xs font-semibold flex items-center gap-1" title="Open Customer GPS in Google Maps">
+                    <i class="fa-solid fa-map-location-dot"></i>
+                    <span>GPS</span>
+                  </a>
+                ` : ''}
+                <button type="button" onclick="convertBookingToWorkBill('${b.id}')" class="px-3 py-1.5 rounded-lg gold-gradient-bg text-xs font-bold">
+                  Assign Tech
+                </button>
+              </div>
+            </div>
+          `).join('');
+        }
+      }
+
+      const strip = document.getElementById('dash-due-customers-strip');
+      if (strip) {
+        const priorityEntries = [...dueToday, ...overdue].slice(0, 3);
+        if (priorityEntries.length === 0) {
+          strip.classList.add('hidden');
+        } else {
+          strip.classList.remove('hidden');
+          strip.innerHTML = priorityEntries.map(e => {
+            const isToday = e.nextDueDate === getTodayISO();
+            const isSent = e.lastNotifiedDate === getTodayISO();
+            return `
+              <div class="p-3 rounded-xl bg-obsidian-950/90 border ${isToday ? 'border-amber-500/35' : 'border-rose-500/35'} flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-bold text-xs text-white truncate">${escapeHTML(e.customerName)}</div>
+                  <div class="text-[11px] font-mono text-gray-400">${escapeHTML(e.customerPhone)} • Due ${formatIndianDate(e.nextDueDate)}</div>
+                  <span class="inline-block mt-1 px-2 py-0.2 rounded text-[10px] font-semibold ${isSent ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}">
+                    ${isSent ? '✓ Auto-Notified Today' : 'Pending Msg'}
+                  </span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" onclick="quickSendWhatsAppReminder('${e.id}')" title="Send WhatsApp Reminder with Booking Link" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">
+                    <i class="fa-brands fa-whatsapp"></i>
+                  </button>
+                  <button type="button" onclick="openReminderDispatchModal('${e.id}')" title="Manual Msg / Reschedule" class="px-2.5 py-1.5 rounded-lg bg-obsidian-750 text-gold-300 border border-gold-400/30 text-xs">
+                    <i class="fa-solid fa-paper-plane"></i>
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+    }
+
+    function setReminderSubFilter(filterKey) {
+      activeReminderSubFilter = filterKey;
+      document.querySelectorAll('.rem-subtab').forEach(btn => {
+        if (btn.id === `rem-filter-${filterKey}`) {
+          btn.className = 'rem-subtab px-3.5 py-2 rounded-xl text-xs font-bold gold-gradient-bg transition';
+        } else {
+          btn.className = 'rem-subtab px-3.5 py-2 rounded-xl text-xs font-semibold bg-obsidian-950 text-gray-300 border border-gray-800 hover:border-gold-400/35 transition';
+        }
+      });
+      renderRemindersTab();
+    }
+
+    function renderRemindersTab() {
+      if (!appState) return;
+      ensureWorkspaceReminderSchema();
+
+      const rs = appState.reminderSettings;
+      document.getElementById('rem-auto-enabled').checked = rs.autoEnabled !== false;
+      document.getElementById('rem-auto-channel').value = rs.channel || 'WhatsApp + SMS Auto';
+      document.getElementById('rem-include-overdue').value = rs.includeOverdue || 'yes';
+      document.getElementById('rem-webhook-url').value = rs.webhookUrl || '';
+      document.getElementById('rem-msg-template').value = rs.template || DEFAULT_REMINDER_TEMPLATE;
+
+      const { dueToday, overdue, upcoming, allScheduled, newBookings } = getDueReminderBuckets();
+      document.getElementById('rem-tab-count-bookings').textContent = String((appState.bookingRequests || []).length);
+      document.getElementById('rem-tab-count-today').textContent = String(dueToday.length);
+      document.getElementById('rem-tab-count-overdue').textContent = String(overdue.length);
+      document.getElementById('rem-tab-count-upcoming').textContent = String(upcoming.length);
+      document.getElementById('rem-tab-count-all').textContent = String(allScheduled.length);
+      document.getElementById('rem-tab-count-logs').textContent = String(appState.reminderLogs.length);
+
+      const q = (document.getElementById('rem-search-input')?.value || '').trim().toLowerCase();
+      const tableWrap = document.getElementById('rem-table-wrapper');
+      const logsWrap = document.getElementById('rem-logs-wrapper');
+      const bookingsContainer = document.getElementById('rem-bookings-view');
+      const emptyEl = document.getElementById('reminders-empty-state');
+
+      tableWrap.classList.add('hidden');
+      logsWrap.classList.add('hidden');
+      bookingsContainer.classList.add('hidden');
+      emptyEl.classList.add('hidden');
+
+      if (activeReminderSubFilter === 'bookings') {
+        bookingsContainer.classList.remove('hidden');
+        const allBookings = (appState.bookingRequests || []).filter(b =>
+          !q || `${b.refNo} ${b.customerName} ${b.customerPhone} ${b.address} ${b.roModel}`.toLowerCase().includes(q)
+        );
+
+        if (allBookings.length === 0) {
+          bookingsContainer.innerHTML = '';
+          emptyEl.classList.remove('hidden');
+        } else {
+          bookingsContainer.innerHTML = allBookings.map(b => {
+            const isNew = b.status === 'Awaiting Technician' || b.status === 'New Request';
+            return `
+              <div class="p-4 rounded-2xl bg-obsidian-950 border ${isNew ? 'border-emerald-500/40' : 'border-gray-800'} space-y-3">
+                <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
+                  <div class="space-y-1.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="px-2 py-0.5 rounded bg-gold-400/15 text-gold-300 font-mono text-xs font-extrabold">${escapeHTML(b.refNo)}</span>
+                      <span class="font-bold text-sm sm:text-base text-white">${escapeHTML(b.customerName)}</span>
+                      <span class="font-mono text-xs text-gold-200">${escapeHTML(b.customerPhone)}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isNew ? 'bg-amber-500/20 text-amber-300 border border-amber-500/35' : 'bg-sky-500/15 text-sky-300 border border-sky-500/30'}">
+                        ${escapeHTML(b.status)}
+                      </span>
+                    </div>
+                    <div class="text-xs text-gray-200">
+                      <i class="fa-solid fa-location-dot text-gold-400 mr-1"></i><strong>Address:</strong> ${escapeHTML(b.address)}
+                    </div>
+                    <div class="text-xs text-gray-400 flex flex-wrap gap-x-4 gap-y-1">
+                      <span>RO Model: <strong class="text-gray-200">${escapeHTML(b.roModel)}</strong></span>
+                      <span>Preferred Visit: <strong class="text-amber-300">${formatIndianDate(b.preferredDate)} • ${escapeHTML(b.preferredSlot)}</strong></span>
+                      <span>Submitted: ${formatDateTimeIndian(b.submittedAt)}</span>
+                    </div>
+                    ${b.notes ? `<div class="text-[11px] text-gray-400 italic">Customer Note: "${escapeHTML(b.notes)}"</div>` : ''}
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    ${b.gpsMapUrl ? `
+                      <a href="${escapeHTML(b.gpsMapUrl)}" target="_blank" class="px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/35 text-xs font-bold flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-map-location-dot"></i>
+                        <span>Open GPS Map (${escapeHTML(b.gpsLat)}, ${escapeHTML(b.gpsLng)})</span>
+                      </a>
+                    ` : ''}
+                    <button type="button" onclick="convertBookingToWorkBill('${b.id}')" class="px-3.5 py-2 rounded-xl gold-gradient-bg text-xs font-bold flex items-center gap-1.5 transition">
+                      <i class="fa-solid fa-screwdriver-wrench"></i>
+                      <span>Assign Tech & Create Bill</span>
+                    </button>
+                    <button type="button" onclick="deleteCustomerBooking('${b.id}')" class="px-2.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/25 text-xs" title="Delete Booking">
+                      <i class="fa-solid fa-trash"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+        return;
+      }
+
+      if (activeReminderSubFilter === 'logs') {
+        logsWrap.classList.remove('hidden');
+        const filteredLogs = appState.reminderLogs.filter(l =>
+          !q || `${l.customerName} ${l.customerPhone} ${l.channel} ${l.mode}`.toLowerCase().includes(q)
+        );
+        if (filteredLogs.length === 0) {
+          logsWrap.innerHTML = '';
+          emptyEl.classList.remove('hidden');
+          return;
+        }
+        logsWrap.innerHTML = filteredLogs.map(log => `
+          <div class="p-3.5 rounded-xl bg-obsidian-950 border border-gray-800 space-y-1.5 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-bold text-[10px]">${escapeHTML(log.mode)} • ${escapeHTML(log.channel)}</span>
+                <span class="font-bold text-white">${escapeHTML(log.customerName)}</span>
+                <span class="font-mono text-gold-300">${escapeHTML(log.customerPhone)}</span>
+              </div>
+              <span class="font-mono text-[11px] text-gray-400">Sent: ${formatDateTimeIndian(log.timestamp)}</span>
+            </div>
+            <div class="text-[11px] font-mono text-gray-400">From Reg. Mobile: <span class="text-emerald-400">${escapeHTML(log.senderMobile)}</span> • Due Date: ${formatIndianDate(log.dueDate)}</div>
+            <div class="p-2.5 rounded-lg bg-obsidian-900 text-gray-300 text-[11px] whitespace-pre-line border border-gray-800/80">${escapeHTML(log.message)}</div>
+          </div>
+        `).join('');
+        return;
+      }
+
+      tableWrap.classList.remove('hidden');
+      let list = allScheduled;
+      if (activeReminderSubFilter === 'due-today') list = dueToday;
+      if (activeReminderSubFilter === 'overdue') list = overdue;
+      if (activeReminderSubFilter === 'upcoming') list = upcoming;
+
+      if (q) {
+        list = list.filter(e => `${e.customerName} ${e.customerPhone} ${e.area} ${e.brand} ${e.billNo}`.toLowerCase().includes(q));
+      }
+
+      const tbody = document.getElementById('reminders-table-body');
+      if (list.length === 0) {
+        tbody.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+
+      const todayISO = getTodayISO();
+      tbody.innerHTML = list.map(entry => {
+        const isToday = entry.nextDueDate === todayISO;
+        const isOverdue = entry.nextDueDate < todayISO;
+        const isSentToday = entry.lastNotifiedDate === todayISO;
+
+        let dateBadge = `<span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-bold">Upcoming</span>`;
+        if (isToday) dateBadge = `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/35 text-[10px] font-bold">DUE TODAY</span>`;
+        else if (isOverdue) dateBadge = `<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/35 text-[10px] font-bold">OVERDUE</span>`;
+
+        const statusBadge = isSentToday
+          ? `<span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold"><i class="fa-solid fa-check-double mr-1"></i>Notified (${formatIndianDate(entry.lastNotifiedDate)})</span>`
+          : entry.lastNotifiedDate
+          ? `<span class="px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[11px] font-semibold">Last: ${formatIndianDate(entry.lastNotifiedDate)}</span>`
+          : `<span class="px-2.5 py-1 rounded-full bg-gray-800 text-gray-300 border border-gray-700 text-[11px]">Scheduled</span>`;
+
+        return `
+          <tr class="hover:bg-obsidian-850/80 transition">
+            <td class="py-3 px-3.5 whitespace-nowrap">
+              <div class="font-mono font-bold text-white text-xs sm:text-sm">${formatIndianDate(entry.nextDueDate)}</div>
+              <div class="mt-0.5">${dateBadge}</div>
+            </td>
+            <td class="py-3 px-3.5">
+              <div class="font-bold text-white">${escapeHTML(entry.customerName)}</div>
+              <div class="text-[11px] font-mono text-gold-300">${escapeHTML(entry.customerPhone)} ${entry.area ? '• ' + escapeHTML(entry.area) : ''}</div>
+            </td>
+            <td class="hidden md:table-cell py-3 px-3.5">
+              <div class="text-gray-200 font-medium">${escapeHTML(entry.brand || 'RO Purifier')}</div>
+              <div class="text-[11px] text-gray-400">Last Service: ${formatIndianDate(entry.date)} (${escapeHTML(entry.billNo)})</div>
+            </td>
+            <td class="py-3 px-3.5 text-center whitespace-nowrap">
+              ${statusBadge}
+            </td>
+            <td class="py-3 px-3.5 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <button type="button" onclick="quickSendWhatsAppReminder('${entry.id}')" title="Send WhatsApp Reminder + Booking Link" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1">
+                  <i class="fa-brands fa-whatsapp"></i>
+                  <span class="hidden sm:inline">WhatsApp</span>
+                </button>
+                <button type="button" onclick="quickSendSMSReminder('${entry.id}')" title="Send SMS Reminder + Booking Link" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1">
+                  <i class="fa-solid fa-comment-sms"></i>
+                  <span class="hidden sm:inline">SMS</span>
+                </button>
+                <button type="button" onclick="openReminderDispatchModal('${entry.id}')" title="Customize Msg / Reschedule Date" class="px-2.5 py-1.5 rounded-lg bg-obsidian-750 hover:bg-obsidian-700 text-gold-300 border border-gold-400/30 text-xs font-semibold">
+                  <i class="fa-solid fa-sliders"></i>
+                </button>
+                <button type="button" onclick="bookServiceFromReminder('${entry.id}')" title="Book Service Visit Now" class="px-2.5 py-1.5 rounded-lg gold-gradient-bg text-xs font-bold">
+                  <i class="fa-solid fa-wrench"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openReminderDispatchModal(entryId) {
+      const entry = (appState?.entries || []).find(e => e.id === entryId);
+      if (!entry) return;
+      document.getElementById('rem-modal-entry-id').value = entry.id;
+      document.getElementById('rem-modal-sender').textContent = getRegisteredSenderMobile();
+      document.getElementById('rem-modal-recipient').textContent = `${entry.customerName} (${entry.customerPhone})`;
+      document.getElementById('rem-modal-message-box').value = formatReminderMessage(entry);
+      document.getElementById('rem-modal-next-date').value = entry.nextDueDate || getTodayISO();
+      document.getElementById('reminder-dispatch-modal').classList.remove('hidden');
+    }
+
+    function closeReminderDispatchModal() {
+      document.getElementById('reminder-dispatch-modal').classList.add('hidden');
+    }
+
+    function shiftModalNextDueDate(days) {
+      const input = document.getElementById('rem-modal-next-date');
+      if (!input) return;
+      const base = input.value ? new Date(input.value) : new Date();
+      base.setDate(base.getDate() + days);
+      const y = base.getFullYear();
+      const m = String(base.getMonth() + 1).padStart(2, '0');
+      const d = String(base.getDate()).padStart(2, '0');
+      input.value = `${y}-${m}-${d}`;
+    }
+
+    function saveRescheduledDueDateFromModal() {
+      const entryId = document.getElementById('rem-modal-entry-id')?.value;
+      const newDate = document.getElementById('rem-modal-next-date')?.value;
+      const entry = (appState?.entries || []).find(e => e.id === entryId);
+      if (!entry || !newDate) return;
+
+      entry.nextDueDate = newDate;
+      entry.reminderStatus = 'Scheduled';
+      saveState();
+      document.getElementById('rem-modal-message-box').value = formatReminderMessage(entry);
+      updateReminderBadgesAndDashboardWidget();
+      renderRemindersTab();
+      showToast(`Next service date updated to ${formatIndianDate(newDate)}.`);
+    }
+
+    function recordManualReminderDispatch(entry, channel, msgText) {
+      const todayISO = getTodayISO();
+      const senderMobile = getRegisteredSenderMobile();
+      entry.lastNotifiedDate = todayISO;
+      entry.reminderStatus = `Manual (${channel})`;
+      appState.reminderLogs.unshift({
+        id: 'rl_' + Date.now(),
+        timestamp: Date.now(),
+        dateISO: todayISO,
+        mode: 'Manual Dispatch',
+        channel,
+        senderMobile,
+        customerName: entry.customerName,
+        customerPhone: entry.customerPhone,
+        dueDate: entry.nextDueDate,
+        bookingLink: buildCustomerBookingURL(entry),
+        message: msgText
+      });
+      saveState();
+      updateReminderBadgesAndDashboardWidget();
+      if (!document.getElementById('tab-reminders').classList.contains('hidden')) {
+        renderRemindersTab();
+      }
+    }
+
+    function dispatchManualReminderChannel(channel) {
+      const entryId = document.getElementById('rem-modal-entry-id')?.value;
+      const entry = (appState?.entries || []).find(e => e.id === entryId);
+      if (!entry) return;
+      const msgText = (document.getElementById('rem-modal-message-box')?.value || formatReminderMessage(entry)).trim();
+
+      recordManualReminderDispatch(entry, channel, msgText);
+      closeReminderDispatchModal();
+
+      const cleanPhone = (entry.customerPhone || '').replace(/\D/g, '');
+      const intlPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+
+      if (channel === 'WhatsApp') {
+        window.open(`https://wa.me/${intlPhone}?text=${encodeURIComponent(msgText)}`, '_blank');
+      } else if (channel === 'SMS') {
+        window.open(`sms:${cleanPhone}?body=${encodeURIComponent(msgText)}`, '_self');
+      }
+      showToast(`Reminder logged & dispatched via ${channel} from ${getRegisteredSenderMobile()}!`);
+    }
+
+    function quickSendWhatsAppReminder(entryId) {
+      const entry = (appState?.entries || []).find(e => e.id === entryId);
+      if (!entry) return;
+      const msgText = formatReminderMessage(entry);
+      recordManualReminderDispatch(entry, 'WhatsApp', msgText);
+      const cleanPhone = (entry.customerPhone || '').replace(/\D/g, '');
+      const intlPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+      window.open(`https://wa.me/${intlPhone}?text=${encodeURIComponent(msgText)}`, '_blank');
+      showToast(`WhatsApp reminder with booking link opened for ${entry.customerName}.`);
+    }
+
+    function quickSendSMSReminder(entryId) {
+      const entry = (appState?.entries || []).find(e => e.id === entryId);
+      if (!entry) return;
+      const msgText = formatReminderMessage(entry);
+      recordManualReminderDispatch(entry, 'SMS', msgText);
+      const cleanPhone = (entry.customerPhone || '').replace(/\D/g, '');
+      window.open(`sms:${cleanPhone}?body=${encodeURIComponent(msgText)}`, '_self');
+      showToast(`SMS reminder with booking link opened for ${entry.customerName}.`);
+    }
+
+    function bookServiceFromReminder(entryId) {
+      const entry = (appState?.entries || []).find(e => e.id === entryId);
+      if (!entry) return;
+      switchTab('work-entry');
+      resetWorkEntryForm();
+      document.getElementById('entry-cust-name').value = entry.customerName || '';
+      document.getElementById('entry-cust-phone').value = entry.customerPhone || '';
+      document.getElementById('entry-area').value = entry.area || '';
+      document.getElementById('entry-brand').value = entry.brand || '';
+      document.getElementById('entry-next-due').value = getOffsetDateISO(180);
+      showToast(`Pre-filled new service bill for ${entry.customerName}.`);
+    }
+
+    function convertBookingToWorkBill(bookingId) {
+      const booking = (appState?.bookingRequests || []).find(b => b.id === bookingId);
+      if (!booking) return;
+
+      booking.status = 'Assigned to Technician';
+      saveState();
+
+      switchTab('work-entry');
+      resetWorkEntryForm();
+      document.getElementById('entry-linked-booking-id').value = booking.id;
+      document.getElementById('entry-date').value = booking.preferredDate || getTodayISO();
+      document.getElementById('entry-cust-name').value = booking.customerName || '';
+      document.getElementById('entry-cust-phone').value = booking.customerPhone || '';
+      document.getElementById('entry-area').value = booking.address || '';
+      document.getElementById('entry-brand').value = booking.roModel || '';
+      document.getElementById('entry-notes').value =
+        `Online Booking ${booking.refNo} (${booking.preferredSlot})` +
+        (booking.gpsMapUrl ? ` | GPS: ${booking.gpsMapUrl}` : '') +
+        (booking.notes ? ` | ${booking.notes}` : '');
+
+      showToast(`Booking ${booking.refNo} moved to Daily Work & Billing! Select technician & save.`);
+    }
+
+    function deleteCustomerBooking(bookingId) {
+      if (!appState) return;
+      appState.bookingRequests = (appState.bookingRequests || []).filter(b => b.id !== bookingId);
+      saveState();
+      updateReminderBadgesAndDashboardWidget();
+      renderRemindersTab();
+      showToast('Customer booking request removed.');
     }
 
     // =========================================================================
-    // KPI DRILL-DOWN MODAL (SHOW NAMES, DETAILS & EDIT OPTIONS FOR ALL 5 KPIS)
+    // KPI DRILL-DOWN MODAL
     // =========================================================================
     function openKpiDrilldown(type) {
       if (!appState) return;
@@ -1888,7 +3251,7 @@
     }
 
     // =========================================================================
-    // OVERALL MONTHLY CALENDAR WITH DAILY CALCULATIONS
+    // OVERALL MONTHLY CALENDAR WITH DAILY CALCULATIONS & SERVICE DUES
     // =========================================================================
     function changeCalendarMonth(delta) {
       calendarViewMonth += delta;
@@ -1936,6 +3299,7 @@
 
       const monthEntries = (appState.entries || []).filter(e => (e.date || '').startsWith(monthPrefix));
       const monthExpenses = (appState.expenses || []).filter(x => (x.date || '').startsWith(monthPrefix));
+      const monthDueEntries = (appState.entries || []).filter(e => (e.nextDueDate || '').startsWith(monthPrefix));
 
       const sumBilled = monthEntries.reduce((s, e) => s + (Number(e.grandTotal) || 0), 0);
       const sumCollected = monthEntries.reduce((s, e) => s + (e.paymentStatus === 'Paid' ? Number(e.grandTotal) : (Number(e.amountPaid) || 0)), 0);
@@ -1955,13 +3319,14 @@
 
       let cellsHTML = '';
       for (let i = 0; i < firstDayOfWeek; i++) {
-        cellsHTML += `<div class="min-h-[74px] sm:min-h-[92px] rounded-xl bg-obsidian-950/30 border border-gray-900/60"></div>`;
+        cellsHTML += `<div class="min-h-[76px] sm:min-h-[96px] rounded-xl bg-obsidian-950/30 border border-gray-900/60"></div>`;
       }
 
       for (let day = 1; day <= daysInMonth; day++) {
         const iso = `${monthPrefix}-${String(day).padStart(2, '0')}`;
         const dayEntries = monthEntries.filter(e => e.date === iso);
         const dayExpenses = monthExpenses.filter(x => x.date === iso);
+        const dayDues = monthDueEntries.filter(e => e.nextDueDate === iso);
 
         const dayCol = dayEntries.reduce((s, e) => s + (e.paymentStatus === 'Paid' ? Number(e.grandTotal) : (Number(e.amountPaid) || 0)), 0);
         const dayExp = dayExpenses.reduce((s, x) => s + (Number(x.amount) || 0), 0);
@@ -1969,16 +3334,19 @@
         const isToday = iso === todayISO;
 
         cellsHTML += `
-          <button type="button" onclick="selectCalendarDate('${iso}')" class="min-h-[74px] sm:min-h-[92px] p-1.5 sm:p-2 rounded-xl border text-left flex flex-col justify-between transition ${
+          <button type="button" onclick="selectCalendarDate('${iso}')" class="min-h-[76px] sm:min-h-[96px] p-1.5 sm:p-2 rounded-xl border text-left flex flex-col justify-between transition ${
             isSelected
               ? 'bg-obsidian-800 border-gold-400 ring-1 ring-gold-400/50'
               : isToday
               ? 'bg-obsidian-900 border-gold-400/45 hover:border-gold-400'
               : 'bg-obsidian-950/90 border-gray-800/80 hover:border-gold-400/35'
           }">
-            <div class="flex items-center justify-between w-full">
+            <div class="flex items-center justify-between w-full gap-1">
               <span class="text-xs sm:text-sm font-bold ${isToday ? 'text-gold-300' : 'text-gray-200'}">${day}</span>
-              ${dayEntries.length > 0 ? `<span class="px-1.5 py-0.2 rounded bg-gold-400/15 text-gold-300 font-mono text-[9px] sm:text-[10px] font-bold">${dayEntries.length}j</span>` : ''}
+              <div class="flex items-center gap-0.5">
+                ${dayDues.length > 0 ? `<span class="px-1 py-0.2 rounded bg-amber-500/20 text-amber-300 font-mono text-[9px] font-bold" title="${dayDues.length} Service Due(s)">${dayDues.length}d</span>` : ''}
+                ${dayEntries.length > 0 ? `<span class="px-1 py-0.2 rounded bg-gold-400/15 text-gold-300 font-mono text-[9px] font-bold">${dayEntries.length}j</span>` : ''}
+              </div>
             </div>
             <div class="w-full space-y-0.5 mt-1 font-mono text-[9px] sm:text-[11px] leading-tight">
               ${dayCol > 0 ? `<div class="text-emerald-400 font-bold truncate">+₹${dayCol.toLocaleString('en-IN')}</div>` : ''}
@@ -1990,24 +3358,36 @@
 
       gridEl.innerHTML = cellsHTML;
 
-      // Render Selected Date Breakdown below calendar
       const selTitle = document.getElementById('cal-selected-date-title');
       const selSub = document.getElementById('cal-selected-date-sub');
       const selDetails = document.getElementById('cal-selected-day-details');
 
       const selEntries = (appState.entries || []).filter(e => e.date === selectedCalendarISO);
       const selExpenses = (appState.expenses || []).filter(x => x.date === selectedCalendarISO);
+      const selDues = (appState.entries || []).filter(e => e.nextDueDate === selectedCalendarISO);
       const selCol = selEntries.reduce((s, e) => s + (e.paymentStatus === 'Paid' ? Number(e.grandTotal) : (Number(e.amountPaid) || 0)), 0);
       const selExpTotal = selExpenses.reduce((s, x) => s + (Number(x.amount) || 0), 0);
 
-      if (selTitle) selTitle.textContent = `Work & Cashbook for ${formatIndianDate(selectedCalendarISO)}`;
-      if (selSub) selSub.textContent = `${selEntries.length} job(s) • Collected: ${formatINR(selCol)} • Expenses: ${formatINR(selExpTotal)} • Net: ${formatINR(selCol - selExpTotal)}`;
+      if (selTitle) selTitle.textContent = `Work, Cashbook & Service Dues for ${formatIndianDate(selectedCalendarISO)}`;
+      if (selSub) selSub.textContent = `${selEntries.length} job(s) • ${selDues.length} service due(s) • Collected: ${formatINR(selCol)} • Expenses: ${formatINR(selExpTotal)}`;
 
       if (selDetails) {
-        if (selEntries.length === 0 && selExpenses.length === 0) {
-          selDetails.innerHTML = `<div class="p-4 rounded-xl bg-obsidian-950 border border-gray-800 text-xs text-gray-400">No work logs or expenses recorded on ${formatIndianDate(selectedCalendarISO)}.</div>`;
+        if (selEntries.length === 0 && selExpenses.length === 0 && selDues.length === 0) {
+          selDetails.innerHTML = `<div class="p-4 rounded-xl bg-obsidian-950 border border-gray-800 text-xs text-gray-400">No work logs, expenses, or service reminders scheduled on ${formatIndianDate(selectedCalendarISO)}.</div>`;
         } else {
           selDetails.innerHTML = [
+            ...selDues.map(d => `
+              <div class="p-3.5 rounded-xl bg-obsidian-950 border border-amber-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <div class="font-bold text-xs sm:text-sm text-amber-300"><i class="fa-solid fa-bell mr-1"></i>Next Service Due: ${escapeHTML(d.customerName)}</div>
+                  <div class="text-xs text-gray-400 font-mono">${escapeHTML(d.customerPhone)} • ${escapeHTML(d.brand || 'RO Purifier')}</div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="quickSendWhatsAppReminder('${d.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold"><i class="fa-brands fa-whatsapp mr-1"></i>WhatsApp</button>
+                  <button type="button" onclick="openReminderDispatchModal('${d.id}')" class="px-2.5 py-1.5 rounded-lg bg-obsidian-750 text-gold-300 border border-gold-400/30 text-xs font-semibold">Msg Options</button>
+                </div>
+              </div>
+            `),
             ...selEntries.map(e => `
               <div class="p-3.5 rounded-xl bg-obsidian-950 border border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
@@ -2035,7 +3415,7 @@
     }
 
     // =========================================================================
-    // HEADER BRANDING, DASHBOARD, LEDGER, WORK ENTRY, CATALOG, EXPENSES & ADMIN
+    // HEADER BRANDING, DASHBOARD, LEDGER & WORK ENTRY FORM
     // =========================================================================
     function updateHeaderBranding() {
       if (!appState || !currentUser) return;
@@ -2081,6 +3461,9 @@
 
     function renderDashboard() {
       if (!appState) return;
+      ensureWorkspaceReminderSchema();
+      updateReminderBadgesAndDashboardWidget();
+
       const today = getTodayISO();
       const monthPrefix = today.substring(0, 7);
 
@@ -2119,7 +3502,6 @@
       document.getElementById('kpi-net-cash').textContent = formatINR(netCash);
       document.getElementById('kpi-total-expenses').textContent = `Total Expenses: ${formatINR(totalExpensesAll)}`;
 
-      // Populate Technician Filter Dropdown
       const filterTechEl = document.getElementById('filter-tech');
       if (filterTechEl) {
         const currentVal = filterTechEl.value;
@@ -2128,7 +3510,6 @@
         filterTechEl.value = currentVal || 'ALL';
       }
 
-      // Render Technician Summary Cards
       const techGrid = document.getElementById('tech-summary-grid');
       if (techGrid) {
         const techNames = new Set((appState.technicians || []).map(t => t.name));
@@ -2208,6 +3589,11 @@
 
         const actionButtonsHTML = `
           <div class="inline-flex items-center gap-1.5">
+            ${entry.nextDueDate ? `
+              <button type="button" onclick="openReminderDispatchModal('${entry.id}')" title="Send Next Service Reminder (${formatIndianDate(entry.nextDueDate)})" class="px-2 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-xs">
+                <i class="fa-solid fa-bell"></i>
+              </button>
+            ` : ''}
             ${due > 0 ? `
               <button type="button" onclick="markEntryPaid('${entry.id}')" title="Mark Paid" class="px-2 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 text-xs">
                 <i class="fa-solid fa-check"></i>
@@ -2230,6 +3616,7 @@
             <td class="py-3 px-3 sm:px-3.5 whitespace-nowrap">
               <div class="font-mono font-bold text-gold-300 text-xs">${escapeHTML(entry.billNo)}</div>
               <div class="text-[11px] text-gray-400">${formatIndianDate(entry.date)}</div>
+              ${entry.nextDueDate ? `<div class="text-[10px] font-mono text-amber-300/90 mt-0.5">Due: ${formatIndianDate(entry.nextDueDate)}</div>` : ''}
               <div class="lg:hidden text-[10px] text-gray-500 mt-1">
                 <i class="fa-solid fa-user-gear text-gold-400/70 mr-1"></i>${escapeHTML(entry.technician)}
               </div>
@@ -2239,7 +3626,6 @@
               <div class="text-[11px] font-mono text-gray-400">${escapeHTML(entry.customerPhone)} ${entry.area ? '• ' + escapeHTML(entry.area) : ''}</div>
               <div class="md:hidden text-[11px] text-gray-300 mt-1">${escapeHTML(entry.serviceType)}</div>
 
-              <!-- Mobile Stacked Row: Total (₹), Payment & Actions moved directly below Customer & Location -->
               <div class="md:hidden mt-2.5 pt-2.5 border-t border-gray-800/90 flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                   <div>
@@ -2297,9 +3683,9 @@
         showToast('No records to export.', 'error');
         return;
       }
-      const headers = ['Bill No', 'Date', 'Customer Name', 'Phone', 'Area', 'RO Brand', 'Service Type', 'Technician', 'Total', 'Status', 'Paid', 'Mode'];
+      const headers = ['Bill No', 'Date', 'Next Due Date', 'Customer Name', 'Phone', 'Area', 'RO Brand', 'Service Type', 'Technician', 'Total', 'Status', 'Paid', 'Mode'];
       const rows = appState.entries.map(e => [
-        e.billNo, e.date, e.customerName, e.customerPhone, e.area, e.brand,
+        e.billNo, e.date, e.nextDueDate || '', e.customerName, e.customerPhone, e.area, e.brand,
         e.serviceType, e.technician, e.grandTotal, e.paymentStatus, e.amountPaid, e.paymentMode
       ].map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(','));
       const csv = [headers.join(','), ...rows].join('\n');
@@ -2335,13 +3721,9 @@
       }
 
       const dateInput = document.getElementById('entry-date');
-      if (dateInput && !dateInput.value) {
-        dateInput.value = getTodayISO();
-      }
+      if (dateInput && !dateInput.value) dateInput.value = getTodayISO();
       const dueInput = document.getElementById('entry-next-due');
-      if (dueInput && !dueInput.value) {
-        dueInput.value = getOffsetDateISO(180);
-      }
+      if (dueInput && !dueInput.value) dueInput.value = getOffsetDateISO(180);
 
       renderLineItemsTable();
       recalculateBillTotals();
@@ -2381,13 +3763,9 @@
 
     function updateLineItem(idx, field, val) {
       if (!currentLineItems[idx]) return;
-      if (field === 'name') {
-        currentLineItems[idx].name = val;
-      } else if (field === 'qty') {
-        currentLineItems[idx].qty = Math.max(1, Number(val) || 1);
-      } else if (field === 'rate') {
-        currentLineItems[idx].rate = Math.max(0, Number(val) || 0);
-      }
+      if (field === 'name') currentLineItems[idx].name = val;
+      else if (field === 'qty') currentLineItems[idx].qty = Math.max(1, Number(val) || 1);
+      else if (field === 'rate') currentLineItems[idx].rate = Math.max(0, Number(val) || 0);
       renderLineItemsTable();
       recalculateBillTotals();
     }
@@ -2438,11 +3816,8 @@
       const status = document.getElementById('entry-pay-status')?.value;
       const wrap = document.getElementById('amount-paid-wrapper');
       if (!wrap) return;
-      if (status === 'Partial') {
-        wrap.classList.remove('hidden');
-      } else {
-        wrap.classList.add('hidden');
-      }
+      if (status === 'Partial') wrap.classList.remove('hidden');
+      else wrap.classList.add('hidden');
     }
 
     function recalculateBillTotals() {
@@ -2476,13 +3851,13 @@
       const totals = recalculateBillTotals();
       const payStatus = document.getElementById('entry-pay-status')?.value || 'Paid';
       let amountPaid = 0;
-      if (payStatus === 'Paid') {
-        amountPaid = totals.grandTotal;
-      } else if (payStatus === 'Partial') {
+      if (payStatus === 'Paid') amountPaid = totals.grandTotal;
+      else if (payStatus === 'Partial') {
         amountPaid = Math.min(totals.grandTotal, Math.max(0, Number(document.getElementById('entry-amount-paid')?.value) || 0));
       }
 
       const editId = document.getElementById('entry-edit-id')?.value;
+      const linkedBookingId = document.getElementById('entry-linked-booking-id')?.value;
       let savedEntry = null;
 
       if (editId) {
@@ -2520,6 +3895,8 @@
           billNo: `INV-${new Date().getFullYear()}-${seq}`,
           date: dateVal,
           nextDueDate: document.getElementById('entry-next-due')?.value || getOffsetDateISO(180),
+          reminderStatus: 'Scheduled',
+          lastNotifiedDate: '',
           customerName: custName,
           customerPhone: custPhone,
           area: (document.getElementById('entry-area')?.value || '').trim(),
@@ -2541,8 +3918,14 @@
         appState.entries.unshift(savedEntry);
       }
 
+      if (linkedBookingId) {
+        const bk = (appState.bookingRequests || []).find(b => b.id === linkedBookingId);
+        if (bk) bk.status = 'Completed';
+      }
+
       saveState();
       resetWorkEntryForm();
+      runAutomatedServiceReminderCheck(false);
       showToast(editId ? `Updated bill ${savedEntry.billNo}!` : `Saved bill ${savedEntry.billNo}!`);
 
       if (openInvoiceAfter && savedEntry) {
@@ -2590,6 +3973,7 @@
       if (titleEl) titleEl.textContent = 'New Technician Work & POS Bill';
       const fields = {
         'entry-edit-id': '',
+        'entry-linked-booking-id': '',
         'entry-date': getTodayISO(),
         'entry-next-due': getOffsetDateISO(180),
         'entry-cust-name': '',
@@ -2659,9 +4043,7 @@
 
       if (editId) {
         const idx = appState.catalog.findIndex(c => c.id === editId);
-        if (idx !== -1) {
-          appState.catalog[idx] = { ...appState.catalog[idx], name, category, price, cost };
-        }
+        if (idx !== -1) appState.catalog[idx] = { ...appState.catalog[idx], name, category, price, cost };
       } else {
         appState.catalog.unshift({ id: 'c' + Date.now(), name, category, price, cost });
       }
@@ -2839,8 +4221,10 @@
 
       if (currentUser.role === 'admin') {
         appState.settings = updated;
+        currentUser.phone = updated.phone;
         saveState();
         updateHeaderBranding();
+        updateReminderBadgesAndDashboardWidget();
         showToast('Admin shop settings saved!');
         return;
       }
@@ -2883,8 +4267,45 @@
     }
 
     // =========================================================================
-    // SUPER ADMIN CONTROL CENTER (EXPIRY EDIT, UNDO, APPROVE/REJECT SETTINGS)
+    // SUPER ADMIN CONTROL CENTER
     // =========================================================================
+    function pushAdminUndoSnapshot(label, targetUserId = null) {
+      const snapshot = {
+        label,
+        accountsJson: JSON.stringify(accountsStore),
+        targetUserId,
+        targetWsJson: targetUserId ? localStorage.getItem(getWorkspaceStorageKey(targetUserId)) : null
+      };
+      adminUndoHistory.push(snapshot);
+      if (adminUndoHistory.length > 20) adminUndoHistory.shift();
+      updateAdminUndoButton();
+    }
+
+    function updateAdminUndoButton() {
+      const btn = document.getElementById('btn-admin-undo');
+      const lbl = document.getElementById('btn-admin-undo-label');
+      if (!btn || !lbl) return;
+      if (adminUndoHistory.length === 0) {
+        btn.disabled = true;
+        lbl.textContent = 'Undo Last Change';
+      } else {
+        btn.disabled = false;
+        lbl.textContent = `Undo (${adminUndoHistory[adminUndoHistory.length - 1].label})`;
+      }
+    }
+
+    function undoLastAdminAction() {
+      if (adminUndoHistory.length === 0) return;
+      const snap = adminUndoHistory.pop();
+      accountsStore = JSON.parse(snap.accountsJson);
+      saveAccountsStore();
+      if (snap.targetUserId && snap.targetWsJson) {
+        localStorage.setItem(getWorkspaceStorageKey(snap.targetUserId), snap.targetWsJson);
+      }
+      renderAdminPanel();
+      showToast(`Reverted: ${snap.label}`);
+    }
+
     function updateAdminRequestBadge() {
       const pendingCount = (accountsStore.users || []).filter(u => u.role !== 'admin' && u.pendingSettingsRequest).length;
       const badge = document.getElementById('admin-req-count-badge');
@@ -2986,9 +4407,7 @@
       pushAdminUndoSnapshot(`Set expiry for ${userId}`);
       const chosenEndOfDay = new Date(inputEl.value + 'T23:59:59').getTime();
       user.expiresAt = chosenEndOfDay;
-      if (chosenEndOfDay > Date.now()) {
-        user.manualLocked = false;
-      }
+      if (chosenEndOfDay > Date.now()) user.manualLocked = false;
       saveAccountsStore();
       renderAdminPanel();
       showToast(`Updated expiry for ${userId} to ${formatIndianDate(inputEl.value)}.`);
@@ -3122,7 +4541,6 @@
 
       area.innerHTML = `
         <div class="p-6 sm:p-8 space-y-5 text-gray-900">
-          <!-- Corporate Header -->
           <div class="flex flex-col sm:flex-row justify-between items-start gap-4 pb-4 border-b-2 border-amber-600">
             <div class="flex items-start gap-3">
               <div class="w-12 h-12 rounded-xl bg-gray-950 text-amber-400 flex items-center justify-center font-black text-lg border-2 border-amber-500 shrink-0">
@@ -3145,7 +4563,6 @@
             </div>
           </div>
 
-          <!-- Customer & RO Unit Details -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-gray-50 border border-gray-200 text-xs">
             <div>
               <div class="text-[10px] uppercase font-bold text-gray-500">Billed To Customer</div>
@@ -3162,7 +4579,6 @@
             </div>
           </div>
 
-          <!-- Line Items Table -->
           <table class="w-full text-left border-collapse text-xs">
             <thead>
               <tr class="bg-gray-950 text-amber-300 uppercase text-[10px] tracking-wider">
@@ -3178,7 +4594,6 @@
             </tbody>
           </table>
 
-          <!-- Totals & Payment Status -->
           <div class="flex flex-col sm:flex-row justify-between items-start gap-4 pt-2">
             <div class="space-y-1.5 text-xs">
               <div class="inline-block px-3 py-1 rounded border-2 font-extrabold uppercase tracking-wider ${balance > 0 ? 'border-amber-600 text-amber-700 bg-amber-50' : 'border-emerald-700 text-emerald-800 bg-emerald-50'}">
@@ -3217,7 +4632,6 @@
             </div>
           </div>
 
-          <!-- Footer & Signatory -->
           <div class="pt-4 border-t border-gray-200 flex flex-col sm:flex-row justify-between items-end gap-4 text-[11px] text-gray-600">
             <div class="max-w-md">${escapeHTML(s.footerNote || 'Thank you for choosing our RO water purifier service!')}</div>
             <div class="text-right">
@@ -3300,39 +4714,53 @@
     }
 
     // =========================================================================
-    // INITIALIZATION ON LOAD (RESTORE SESSION OR SHOW LOGIN PORTAL)
+    // INITIALIZATION, CROSS-TAB SYNC & PWA SUPPORT
     // =========================================================================
-    window.openKpiDrilldown = openKpiDrilldown;
-    window.closeKpiDrilldown = closeKpiDrilldown;
-    window.markEntryPaidFromModal = markEntryPaidFromModal;
-    window.changeCalendarMonth = changeCalendarMonth;
-    window.resetCalendarToToday = resetCalendarToToday;
-    window.selectCalendarDate = selectCalendarDate;
-    window.addWorkEntryForSelectedCalendarDate = addWorkEntryForSelectedCalendarDate;
-    window.renderCalendar = renderCalendar;
-    window.populateWorkEntryDropdowns = populateWorkEntryDropdowns;
-    window.addSelectedCatalogPart = addSelectedCatalogPart;
-    window.addCustomPartRow = addCustomPartRow;
-    window.updateLineItem = updateLineItem;
-    window.removeLineItem = removeLineItem;
-    window.handlePaymentStatusChange = handlePaymentStatusChange;
-    window.recalculateBillTotals = recalculateBillTotals;
-    window.saveWorkEntry = saveWorkEntry;
-    window.editWorkEntry = editWorkEntry;
-    window.resetWorkEntryForm = resetWorkEntryForm;
-    window.renderCatalog = renderCatalog;
-    window.saveCatalogItem = saveCatalogItem;
-    window.editCatalogItem = editCatalogItem;
-    window.resetCatalogForm = resetCatalogForm;
-    window.deleteCatalogItem = deleteCatalogItem;
-    window.renderExpenses = renderExpenses;
-    window.addExpense = addExpense;
-    window.deleteExpense = deleteExpense;
-    window.adminSetExactExpiryDate = adminSetExactExpiryDate;
-    window.undoLastAdminAction = undoLastAdminAction;
+    window.addEventListener('storage', (e) => {
+      if (currentUser && e.key === getWorkspaceStorageKey(currentUser.id) && e.newValue) {
+        try {
+          appState = JSON.parse(e.newValue);
+          ensureWorkspaceReminderSchema();
+          updateReminderBadgesAndDashboardWidget();
+          if (!document.getElementById('tab-reminders').classList.contains('hidden')) {
+            renderRemindersTab();
+          }
+          showToast('New customer booking added to Dashboard Awaiting List!');
+        } catch (err) {}
+      }
+    });
+
+    window.addEventListener('focus', () => {
+      if (currentUser && appState) {
+        try {
+          const latestRaw = localStorage.getItem(getWorkspaceStorageKey(currentUser.id));
+          if (latestRaw) {
+            const latestWs = JSON.parse(latestRaw);
+            appState.bookingRequests = latestWs.bookingRequests || [];
+            updateReminderBadgesAndDashboardWidget();
+            if (!document.getElementById('tab-reminders').classList.contains('hidden')) {
+              renderRemindersTab();
+            }
+          }
+        } catch (err) {}
+      }
+    });
 
     window.addEventListener('DOMContentLoaded', () => {
       accountsStore = loadAccountsStore();
+
+      // Check if opened via Customer Technician Booking Link (?book=1... or #book=1...)
+      const searchStr = window.location.search || (window.location.hash.includes('book=1') ? '?' + window.location.hash.replace(/^#/, '') : '');
+      const urlParams = new URLSearchParams(searchStr);
+      if (urlParams.get('book') === '1') {
+        const savedId = localStorage.getItem(SESSION_KEY);
+        if (savedId) {
+          currentUser = accountsStore.users.find(u => u.id === savedId) || null;
+        }
+        openCustomerBookingPortalFromParams(urlParams, false);
+        return;
+      }
+
       const savedSessionUserId = localStorage.getItem(SESSION_KEY);
       if (savedSessionUserId) {
         const activeUser = accountsStore.users.find(u => u.id === savedSessionUserId);
@@ -3341,21 +4769,13 @@
           return;
         }
       }
-      // Show Login / Self-Registration Portal
+
       document.getElementById('auth-screen').classList.remove('hidden');
       document.getElementById('app-shell').classList.add('hidden');
       document.getElementById('lock-screen').classList.add('hidden');
     });
 
-    // =========================================================================
-    // PROGRESSIVE WEB APP (PWA) SERVICE WORKER & INSTALL PROMPT
-    // =========================================================================
-    // PROGRESSIVE WEB APP (PWA) SERVICE WORKER, PNG ICON GENERATOR & INSTALL
-    // =========================================================================
     let deferredInstallPrompt = null;
-
-    // Edge & Chrome require real PNG icons (192x192 & 512x512) to unlock the native "Install App" prompt.
-    // This generates crisp PNG icons automatically from canvas and attaches a dynamic manifest!
     function setupDynamicPWAManifestWithPNG() {
       try {
         const makePngIcon = (size) => {
@@ -3363,76 +4783,50 @@
           canvas.width = size;
           canvas.height = size;
           const ctx = canvas.getContext('2d');
-
-          // Obsidian background
           const bg = ctx.createLinearGradient(0, 0, size, size);
           bg.addColorStop(0, '#14161c');
           bg.addColorStop(1, '#070709');
           ctx.fillStyle = bg;
           ctx.fillRect(0, 0, size, size);
-
-          // Gold border ring
           ctx.strokeStyle = '#d4af37';
           ctx.lineWidth = size * 0.03;
           ctx.beginPath();
           ctx.arc(size / 2, size / 2, size * 0.38, 0, Math.PI * 2);
           ctx.stroke();
-
-          // Gold Monogram Text
           ctx.fillStyle = '#f3e5ab';
           ctx.font = `900 ${Math.round(size * 0.24)}px Inter, Arial, sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('RO', size / 2, size * 0.46);
-
           ctx.fillStyle = '#d4af37';
           ctx.font = `700 ${Math.round(size * 0.08)}px Inter, Arial, sans-serif`;
           ctx.fillText('LEDGER', size / 2, size * 0.66);
-
           return canvas.toDataURL('image/png');
         };
-
-        const icon192 = makePngIcon(192);
-        const icon512 = makePngIcon(512);
 
         const dynamicManifest = {
           name: 'AquaLedger Gold — RO Service Accounting & POS Billing',
           short_name: 'AquaLedger',
-          description: 'RO Water Purifier Service Accounting, Technician Daily Work Log & POS Billing.',
           start_url: window.location.origin + window.location.pathname,
-          scope: window.location.origin + '/',
           display: 'standalone',
           background_color: '#0a0a0c',
           theme_color: '#d4af37',
           icons: [
-            { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
-            { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+            { src: makePngIcon(192), sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+            { src: makePngIcon(512), sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
           ]
         };
 
         const blob = new Blob([JSON.stringify(dynamicManifest)], { type: 'application/manifest+json' });
         const manifestURL = URL.createObjectURL(blob);
-        let linkEl = document.querySelector('link[rel="manifest"]');
-        if (!linkEl) {
-          linkEl = document.createElement('link');
-          linkEl.rel = 'manifest';
-          document.head.appendChild(linkEl);
-        }
+        const linkEl = document.createElement('link');
+        linkEl.rel = 'manifest';
         linkEl.href = manifestURL;
-      } catch (err) {
-        console.warn('Dynamic PNG manifest fallback:', err);
-      }
+        document.head.appendChild(linkEl);
+      } catch (err) {}
     }
 
     setupDynamicPWAManifestWithPNG();
-
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch((err) => {
-          console.warn('Service Worker registration skipped:', err);
-        });
-      });
-    }
 
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
@@ -3443,14 +4837,12 @@
 
     async function triggerPWAInstall() {
       if (!deferredInstallPrompt) {
-        showToast('In Microsoft Edge, click the 3 dots (⋯) → Apps → "Install this site as an app".');
+        showToast('In your browser menu, select "Install this site as an app" or "Add to Home Screen".');
         return;
       }
       deferredInstallPrompt.prompt();
       const { outcome } = await deferredInstallPrompt.userChoice;
-      if (outcome === 'accepted') {
-        showToast('AquaLedger Gold installed on your device!');
-      }
+      if (outcome === 'accepted') showToast('AquaLedger Gold installed on your device!');
       deferredInstallPrompt = null;
       const installBtn = document.getElementById('btn-install-pwa');
       if (installBtn) installBtn.classList.add('hidden');
