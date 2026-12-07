@@ -19,6 +19,209 @@
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
+  <!-- Firebase Cloud Sync Module (Firestore + Auth) -->
+  <script type="module">
+    import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Pre-configured Firebase Web App credentials (billing-software-9f6c5)
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAZ87XHEAu0cKlAzklXcMqzaPorhNcp_ZI",
+      authDomain: "billing-software-9f6c5.firebaseapp.com",
+      projectId: "billing-software-9f6c5",
+      storageBucket: "billing-software-9f6c5.firebasestorage.app",
+      messagingSenderId: "563414259733",
+      appId: "1:563414259733:web:36bae94b7e0742e287561c",
+      measurementId: "G-2NV1GK5C3K"
+    };
+
+    window.__firebaseBridge = {
+      ready: false,
+      user: null,
+      appId: typeof __app_id !== 'undefined' ? __app_id : 'aqualedger-gold-prod',
+      db: null,
+      auth: null,
+      unsubAccounts: null,
+      unsubWorkspace: null,
+
+      async init() {
+        try {
+          let firebaseConfig = DEFAULT_FIREBASE_CONFIG;
+
+          if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+            const envCfg = typeof __firebase_config === 'string'
+              ? JSON.parse(__firebase_config)
+              : __firebase_config;
+            if (envCfg && envCfg.apiKey) {
+              firebaseConfig = envCfg;
+            }
+          } else {
+            const savedCustomCfg = localStorage.getItem('aqualedger_custom_firebase_cfg');
+            if (savedCustomCfg) {
+              const parsedCustom = JSON.parse(savedCustomCfg);
+              if (parsedCustom && parsedCustom.apiKey) {
+                firebaseConfig = parsedCustom;
+              }
+            }
+          }
+
+          if (!firebaseConfig || !firebaseConfig.apiKey) {
+            this.updateCloudBadge(false);
+            return false;
+          }
+
+          // Re-initialize cleanly if an app instance already exists
+          const existingApps = getApps();
+          if (existingApps.length > 0) {
+            await Promise.all(existingApps.map(a => deleteApp(a)));
+          }
+
+          const app = initializeApp(firebaseConfig);
+          this.auth = getAuth(app);
+          this.db = getFirestore(app);
+
+          // Authenticate first before any Firestore read/write
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(this.auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(this.auth);
+          }
+
+          await new Promise((resolve) => {
+            const unsub = onAuthStateChanged(this.auth, (u) => {
+              if (u) {
+                this.user = u;
+                unsub();
+                resolve(u);
+              }
+            });
+          });
+
+          this.ready = true;
+          this.updateCloudBadge(true);
+          this.listenToAccountsCloud();
+          return true;
+        } catch (err) {
+          console.error('Firebase initialization error:', err);
+          this.updateCloudBadge(false);
+          return false;
+        }
+      },
+
+      updateCloudBadge(isOnline) {
+        const badge = document.getElementById('cloud-sync-badge');
+        if (!badge) return;
+        if (isOnline) {
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35';
+          badge.innerHTML = '<i class="fa-solid fa-cloud-check text-emerald-400"></i><span class="hidden sm:inline">Cloud Synced</span>';
+        } else {
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35';
+          badge.innerHTML = '<i class="fa-solid fa-hard-drive text-amber-400"></i><span class="hidden sm:inline">Offline Mode</span>';
+        }
+      },
+
+      getAccountsDocRef() {
+        return doc(this.db, 'artifacts', this.appId, 'public', 'data', 'aqualedger_directory', 'master_accounts');
+      },
+
+      getWorkspaceDocRef(shopId) {
+        return doc(this.db, 'artifacts', this.appId, 'public', 'data', 'aqualedger_workspaces', shopId);
+      },
+
+      listenToAccountsCloud() {
+        if (!this.ready || !this.user) return;
+        if (this.unsubAccounts) this.unsubAccounts();
+
+        this.unsubAccounts = onSnapshot(
+          this.getAccountsDocRef(),
+          (snap) => {
+            if (snap.exists() && snap.data()?.payload) {
+              const cloudAccounts = JSON.parse(snap.data().payload);
+              window.accountsStore = cloudAccounts;
+              localStorage.setItem(window.ACCOUNTS_KEY, snap.data().payload);
+              if (window.currentUser?.role === 'admin' && !document.getElementById('tab-admin')?.classList.contains('hidden')) {
+                window.renderAdminPanel();
+              }
+            } else if (window.accountsStore) {
+              this.saveAccountsToCloud(window.accountsStore);
+            }
+          },
+          (err) => console.error('Accounts snapshot error:', err)
+        );
+      },
+
+      async saveAccountsToCloud(storeObj) {
+        if (!this.ready || !this.user) return;
+        try {
+          await setDoc(this.getAccountsDocRef(), {
+            payload: JSON.stringify(storeObj),
+            updatedAt: Date.now(),
+            updatedBy: this.user.uid
+          });
+        } catch (err) {
+          console.error('Failed saving accounts to cloud:', err);
+        }
+      },
+
+      listenToWorkspaceCloud(shopId) {
+        if (!this.ready || !this.user || !shopId) return;
+        if (this.unsubWorkspace) this.unsubWorkspace();
+
+        this.unsubWorkspace = onSnapshot(
+          this.getWorkspaceDocRef(shopId),
+          (snap) => {
+            if (snap.exists() && snap.data()?.payload) {
+              const cloudWs = JSON.parse(snap.data().payload);
+              localStorage.setItem(window.getWorkspaceStorageKey(shopId), snap.data().payload);
+              if (window.currentUser && window.currentUser.id === shopId) {
+                window.appState = cloudWs;
+                window.ensureWorkspaceReminderSchema();
+                window.updateHeaderBranding();
+                window.updateReminderBadgesAndDashboardWidget();
+                if (!document.getElementById('tab-dashboard')?.classList.contains('hidden')) window.renderDashboard();
+                if (!document.getElementById('tab-reminders')?.classList.contains('hidden')) window.renderRemindersTab();
+              }
+            } else if (window.appState && window.currentUser?.id === shopId) {
+              this.saveWorkspaceToCloud(shopId, window.appState);
+            }
+          },
+          (err) => console.error('Workspace snapshot error:', err)
+        );
+      },
+
+      async saveWorkspaceToCloud(shopId, wsObj) {
+        if (!this.ready || !this.user || !shopId) return;
+        try {
+          await setDoc(this.getWorkspaceDocRef(shopId), {
+            payload: JSON.stringify(wsObj),
+            updatedAt: Date.now(),
+            updatedBy: this.user.uid
+          });
+        } catch (err) {
+          console.error('Failed saving workspace to cloud:', err);
+        }
+      },
+
+      async fetchWorkspaceOnce(shopId) {
+        if (!this.ready || !this.user || !shopId) return null;
+        try {
+          const snap = await getDoc(this.getWorkspaceDocRef(shopId));
+          if (snap.exists() && snap.data()?.payload) {
+            return JSON.parse(snap.data().payload);
+          }
+        } catch (err) {
+          console.error('Error fetching cloud workspace:', err);
+        }
+        return null;
+      }
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      window.__firebaseBridge.init();
+    });
+  </script>
+
   <!-- html2pdf.js (Direct PDF Generation & WhatsApp File Sharing) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
@@ -549,6 +752,12 @@
             <span class="hidden lg:inline">Install App</span>
           </button>
 
+          <!-- Live Cloud Sync Status Badge -->
+          <span id="cloud-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35" title="Real-time Cloud Storage Status">
+            <i class="fa-solid fa-cloud text-amber-400"></i>
+            <span class="hidden sm:inline">Connecting...</span>
+          </span>
+
           <!-- Trial / Subscription Expiry Pill -->
           <div id="header-expiry-badge" class="hidden md:flex flex-col items-end text-right px-3 py-1 rounded-xl bg-obsidian-950 border border-gold-400/25">
             <span id="header-expiry-date" class="text-[11px] font-mono font-bold text-gold-300">Exp: --/--/----</span>
@@ -1057,7 +1266,6 @@
 
         <!-- Automation Settings Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <!-- Left: Automation Toggles & Gateway Configuration -->
           <div class="lg:col-span-5 space-y-3.5 p-4 rounded-2xl bg-obsidian-950 border border-gray-800">
             <div class="flex items-center justify-between">
               <div>
@@ -1098,7 +1306,6 @@
             </div>
           </div>
 
-          <!-- Right: Executive Message Template with {booking_link} -->
           <div class="lg:col-span-7 space-y-2.5 p-4 rounded-2xl bg-obsidian-950 border border-gray-800">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <label class="text-xs font-bold text-gold-300">
@@ -1118,22 +1325,27 @@
                 <span class="px-2 py-0.5 rounded bg-obsidian-800 border border-gray-700">{shop_name}</span>
                 <span class="px-2 py-0.5 rounded bg-obsidian-800 border border-gray-700">{shop_mobile}</span>
               </div>
-              <button type="button" onclick="copySampleBookingLink()" class="px-2.5 py-1 rounded-lg bg-obsidian-800 hover:bg-obsidian-700 text-gold-300 border border-gold-400/30 text-[11px] font-semibold transition">
-                <i class="fa-solid fa-link mr-1"></i>Copy Booking Link
-              </button>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="insertBookingLinkTokenIntoTemplate()" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 text-[11px] font-semibold transition">
+                  <i class="fa-solid fa-plus mr-1"></i>Add {booking_link}
+                </button>
+                <button type="button" onclick="copySampleBookingLink()" class="px-2.5 py-1 rounded-lg bg-obsidian-800 hover:bg-obsidian-700 text-gold-300 border border-gold-400/30 text-[11px] font-semibold transition">
+                  <i class="fa-solid fa-link mr-1"></i>Copy Booking Link
+                </button>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Reminder & Bookings Sub-Tabs -->
+      <!-- Filter Sub-Tabs & Customer Reminders / Online Bookings List -->
       <div class="luxury-card rounded-2xl p-4 sm:p-6 space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gold-400/15 pb-3.5">
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" id="rem-filter-bookings" onclick="setReminderSubFilter('bookings')" class="rem-subtab px-3.5 py-2 rounded-xl text-xs font-semibold bg-obsidian-950 text-emerald-300 border border-emerald-500/30 hover:border-emerald-400 transition">
-              <i class="fa-solid fa-user-check mr-1"></i>Awaiting Bookings (<span id="rem-tab-count-bookings">0</span>)
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="rem-filter-bookings" onclick="setReminderSubFilter('bookings')" class="rem-subtab px-3.5 py-2 rounded-xl text-xs font-bold gold-gradient-bg transition">
+              Awaiting Bookings (<span id="rem-tab-count-bookings">0</span>)
             </button>
-            <button type="button" id="rem-filter-due-today" onclick="setReminderSubFilter('due-today')" class="rem-subtab px-3.5 py-2 rounded-xl text-xs font-bold gold-gradient-bg transition">
+            <button type="button" id="rem-filter-due-today" onclick="setReminderSubFilter('due-today')" class="rem-subtab px-3.5 py-2 rounded-xl text-xs font-semibold bg-obsidian-950 text-gray-300 border border-gray-800 hover:border-gold-400/35 transition">
               Due Today (<span id="rem-tab-count-today">0</span>)
             </button>
             <button type="button" id="rem-filter-overdue" onclick="setReminderSubFilter('overdue')" class="rem-subtab px-3.5 py-2 rounded-xl text-xs font-semibold bg-obsidian-950 text-gray-300 border border-gray-800 hover:border-gold-400/35 transition">
@@ -1146,42 +1358,39 @@
               All Scheduled (<span id="rem-tab-count-all">0</span>)
             </button>
             <button type="button" id="rem-filter-logs" onclick="setReminderSubFilter('logs')" class="rem-subtab px-3.5 py-2 rounded-xl text-xs font-semibold bg-obsidian-950 text-gray-300 border border-gray-800 hover:border-gold-400/35 transition">
-              Sent Msg Log (<span id="rem-tab-count-logs">0</span>)
+              Sent Audit Log (<span id="rem-tab-count-logs">0</span>)
             </button>
           </div>
 
           <div class="relative min-w-[210px]">
             <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs"></i>
-            <input id="rem-search-input" type="text" oninput="renderRemindersTab()" placeholder="Search customer, phone, area..." class="luxury-input w-full pl-8 pr-3 py-2 rounded-xl text-xs" />
+            <input id="rem-search-input" type="text" oninput="renderRemindersTab()" placeholder="Search customer, phone, RO..." class="luxury-input w-full pl-8 pr-3 py-2 rounded-xl text-xs" />
           </div>
         </div>
 
-        <!-- Incoming Customer Bookings View -->
-        <div id="rem-bookings-view" class="hidden space-y-3"></div>
+        <div id="rem-bookings-view" class="space-y-3"></div>
 
-        <!-- Scheduled Service Reminders Table -->
-        <div id="rem-table-wrapper" class="overflow-x-auto rounded-xl border border-gold-400/15">
+        <div id="rem-table-wrapper" class="hidden overflow-x-auto rounded-xl border border-gold-400/15">
           <table class="w-full text-left border-collapse">
             <thead>
               <tr class="bg-obsidian-950/90 border-b border-gold-400/20 text-[11px] uppercase tracking-wider text-gold-300">
-                <th class="py-3 px-3.5">Next Service Date</th>
+                <th class="py-3 px-3.5">Next Due Date</th>
                 <th class="py-3 px-3.5">Customer & Mobile</th>
-                <th class="hidden md:table-cell py-3 px-3.5">RO Unit & Last Service</th>
-                <th class="py-3 px-3.5 text-center">Msg Status</th>
-                <th class="py-3 px-3.5 text-right">Manual & Auto Actions</th>
+                <th class="hidden md:table-cell py-3 px-3.5">RO Purifier & Last Service</th>
+                <th class="py-3 px-3.5 text-center">Notification Status</th>
+                <th class="py-3 px-3.5 text-right">Manual Msg + Link & Actions</th>
               </tr>
             </thead>
             <tbody id="reminders-table-body" class="divide-y divide-gray-800/80 text-xs sm:text-sm"></tbody>
           </table>
         </div>
 
-        <!-- Automated & Manual Notification Audit Log View -->
         <div id="rem-logs-wrapper" class="hidden space-y-2.5"></div>
 
         <div id="reminders-empty-state" class="hidden py-10 text-center text-gray-400">
-          <i class="fa-solid fa-bell-slash text-3xl text-gold-400/40 mb-2"></i>
-          <p class="text-sm font-medium">No customers found in this reminder category.</p>
-          <p class="text-xs text-gray-500 mt-1">Set a "Next Service Due Date" when creating any work log or bill.</p>
+          <i class="fa-solid fa-calendar-check text-3xl text-gold-400/40 mb-2"></i>
+          <p class="text-sm font-medium">No records in this view right now.</p>
+          <p class="text-xs text-gray-500 mt-1">Switch filter tabs above or schedule Next Service Due Dates during billing.</p>
         </div>
       </div>
     </section>
@@ -1197,10 +1406,9 @@
               <i class="fa-solid fa-calendar-days text-gold-400"></i>
               <span>Overall Service & Accounting Calendar</span>
             </h2>
-            <p class="text-xs text-gray-400 mt-0.5">Daily collection, expenses, job counts, and scheduled next-service dues</p>
+            <p class="text-xs text-gray-400 mt-0.5">Daily collection, expenses, job counts, and service due reminders inside every date</p>
           </div>
 
-          <!-- Month Navigator -->
           <div class="flex items-center gap-2 self-start sm:self-auto">
             <button type="button" onclick="changeCalendarMonth(-1)" class="w-9 h-9 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gray-200 border border-gray-700 flex items-center justify-center transition" title="Previous Month">
               <i class="fa-solid fa-chevron-left text-xs"></i>
@@ -1217,7 +1425,6 @@
           </div>
         </div>
 
-        <!-- Monthly Totals Bar -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 my-4">
           <div class="p-3 rounded-xl bg-obsidian-950/90 border border-gray-800">
             <div class="text-[10px] uppercase tracking-wider text-gray-400">Month Billed</div>
@@ -1237,7 +1444,6 @@
           </div>
         </div>
 
-        <!-- Day of Week Headers -->
         <div class="grid grid-cols-7 gap-1 sm:gap-2 text-center text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gold-300/80 mb-2">
           <div class="py-1.5 bg-obsidian-950 rounded-lg">Sun</div>
           <div class="py-1.5 bg-obsidian-950 rounded-lg">Mon</div>
@@ -1248,16 +1454,14 @@
           <div class="py-1.5 bg-obsidian-950 rounded-lg">Sat</div>
         </div>
 
-        <!-- Calendar Days Grid -->
         <div id="cal-days-grid" class="grid grid-cols-7 gap-1 sm:gap-2"></div>
       </div>
 
-      <!-- Selected Date Detailed Breakdown Card -->
       <div class="luxury-card rounded-2xl p-4 sm:p-6 border-gold-400/30">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 mb-4 border-b border-gold-400/15">
           <div>
             <h3 id="cal-selected-date-title" class="text-base sm:text-lg font-bold text-white">Selected Date Breakdown</h3>
-            <p id="cal-selected-date-sub" class="text-xs text-gray-400">Tap any date cell above to inspect work logs, expenses, or scheduled due reminders</p>
+            <p id="cal-selected-date-sub" class="text-xs text-gray-400">Tap any date cell above to inspect or edit that day's work logs, dues, and expenses</p>
           </div>
           <button type="button" onclick="addWorkEntryForSelectedCalendarDate()" class="px-3.5 py-2 rounded-xl gold-gradient-bg text-xs font-bold self-start sm:self-auto flex items-center gap-1.5 transition">
             <i class="fa-solid fa-plus"></i>
@@ -1522,6 +1726,30 @@
           </button>
         </div>
 
+        <!-- Cloud Storage Setup (Pre-connected to billing-software-9f6c5, customizable anytime) -->
+        <div class="p-4 rounded-2xl bg-obsidian-950 border border-gold-400/30 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-gold-300 flex items-center gap-2">
+                <i class="fa-solid fa-cloud-arrow-up"></i>
+                <span>Cloud Storage Connection (Project: billing-software-9f6c5)</span>
+              </h3>
+              <p class="text-[11px] text-gray-400">Connected automatically to your Firebase project. You can also paste an alternate <code class="text-gold-200">firebaseConfig</code> below if needed.</p>
+            </div>
+            <span id="admin-cloud-status-text" class="text-[11px] font-mono font-bold text-emerald-400">Status: Checking...</span>
+          </div>
+          <textarea id="admin-firebase-cfg-input" rows="3" placeholder='{"apiKey": "AIzaSy...", "authDomain": "your-app.firebaseapp.com", "projectId": "your-app", ...}' class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-xs font-mono"></textarea>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="saveAndConnectFirebaseConfig()" class="px-4 py-2 rounded-xl gold-gradient-bg text-xs font-bold transition">
+              Save & Reconnect Cloud Storage
+            </button>
+            <button type="button" onclick="clearCustomFirebaseConfig()" class="px-3 py-2 rounded-xl bg-obsidian-800 hover:bg-obsidian-700 text-gray-300 border border-gray-700 text-xs transition">
+              Use Default Project Config
+            </button>
+          </div>
+        </div>
+
+        <!-- Pending Shop Setting Change Requests -->
         <div class="space-y-3">
           <h3 class="text-sm font-bold text-amber-300 flex items-center gap-2">
             <i class="fa-solid fa-bell"></i>
@@ -1585,8 +1813,30 @@
           </div>
         </div>
 
+        <!-- Customer Personalized Online Booking Link Bar -->
+        <div class="p-3 rounded-xl bg-obsidian-950 border border-emerald-500/35 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-[11px] font-bold text-emerald-300 flex items-center gap-1.5">
+              <i class="fa-solid fa-link"></i>
+              <span>Customer Online Technician Booking Link</span>
+            </label>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="ensureBookingLinkInModalMessage()" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-[11px] font-bold transition">
+                + Add Link to Msg
+              </button>
+              <button type="button" onclick="copyModalCustomerBookingLink()" class="px-2.5 py-1 rounded-lg bg-obsidian-800 hover:bg-obsidian-700 text-gold-300 border border-gold-400/35 text-[11px] font-semibold transition">
+                <i class="fa-regular fa-copy mr-1"></i>Copy Link
+              </button>
+            </div>
+          </div>
+          <input id="rem-modal-booking-link-input" type="text" readonly class="luxury-input w-full px-3 py-1.5 rounded-lg text-[11px] font-mono text-sky-300 select-all" />
+        </div>
+
         <div>
-          <label class="block text-xs font-medium text-gray-300 mb-1.5">Professional Reminder Message (Includes Customer Booking Link)</label>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="block text-xs font-medium text-gray-300">Renewal Reminder Message (Text + Booking Link)</label>
+            <span class="text-[10px] text-emerald-400 font-semibold"><i class="fa-solid fa-check-circle mr-0.5"></i>Link Included</span>
+          </div>
           <textarea id="rem-modal-message-box" rows="6" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-xs leading-relaxed"></textarea>
         </div>
 
@@ -1979,11 +2229,24 @@
 
     function saveAccountsStore() {
       localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accountsStore));
+      if (window.__firebaseBridge?.ready) {
+        window.__firebaseBridge.saveAccountsToCloud(accountsStore);
+      }
     }
 
     function saveState() {
       if (!currentUser || !appState) return;
       localStorage.setItem(getWorkspaceStorageKey(currentUser.id), JSON.stringify(appState));
+      if (window.__firebaseBridge?.ready) {
+        window.__firebaseBridge.saveWorkspaceToCloud(currentUser.id, appState);
+      }
+    }
+
+    function getRegisteredSenderMobile() {
+      const fromSettings = (appState?.settings?.phone || '').trim();
+      if (fromSettings) return fromSettings;
+      const fromUser = (currentUser?.phone || '').trim();
+      return fromUser || '+91 98421 00000';
     }
 
     function ensureWorkspaceReminderSchema() {
@@ -2003,25 +2266,55 @@
       if (!Array.isArray(appState.bookingRequests)) {
         appState.bookingRequests = [];
       }
-      (appState.entries || []).forEach(e => {
-        if (!e.reminderStatus) e.reminderStatus = 'Scheduled';
-        if (typeof e.lastNotifiedDate !== 'string') e.lastNotifiedDate = '';
-      });
     }
 
-    function getRegisteredSenderMobile() {
-      const regPhone = currentUser?.phone || appState?.settings?.phone || '+91 98421 00000';
-      return regPhone.trim();
+    function saveReminderAutomationSettings() {
+      if (!appState) return;
+      ensureWorkspaceReminderSchema();
+      appState.reminderSettings.autoEnabled = Boolean(document.getElementById('rem-auto-enabled')?.checked);
+      appState.reminderSettings.channel = document.getElementById('rem-auto-channel')?.value || 'WhatsApp + SMS Auto';
+      appState.reminderSettings.includeOverdue = document.getElementById('rem-include-overdue')?.value || 'yes';
+      appState.reminderSettings.webhookUrl = (document.getElementById('rem-webhook-url')?.value || '').trim();
+      const tpl = (document.getElementById('rem-msg-template')?.value || '').trim();
+      appState.reminderSettings.template = tpl || DEFAULT_REMINDER_TEMPLATE;
+      saveState();
+      updateReminderBadgesAndDashboardWidget();
+      showToast('Reminder automation preferences saved.');
+    }
+
+    function resetReminderTemplate() {
+      const box = document.getElementById('rem-msg-template');
+      if (box) box.value = DEFAULT_REMINDER_TEMPLATE;
+      saveReminderAutomationSettings();
+    }
+
+    function getDueReminderBuckets() {
+      if (!appState) return { dueToday: [], overdue: [], upcoming: [], allScheduled: [], newBookings: [] };
+      const todayISO = getTodayISO();
+      const plus30ISO = getOffsetDateISO(30);
+
+      const scheduled = (appState.entries || []).filter(e => Boolean(e.nextDueDate));
+      const dueToday = scheduled.filter(e => e.nextDueDate === todayISO);
+      const overdue = scheduled.filter(e => e.nextDueDate < todayISO);
+      const upcoming = scheduled.filter(e => e.nextDueDate > todayISO && e.nextDueDate <= plus30ISO);
+      const allScheduled = [...scheduled].sort((a, b) => (a.nextDueDate || '').localeCompare(b.nextDueDate || ''));
+      const newBookings = (appState.bookingRequests || []).filter(b => b.status === 'Awaiting Technician' || b.status === 'New Request');
+
+      return { dueToday, overdue, upcoming, allScheduled, newBookings };
     }
 
     // =========================================================================
-    // PERSONALIZED CUSTOMER BOOKING LINK & SELF-SERVICE PORTAL
+    // CUSTOMER SELF-SERVICE BOOKING LINK & LIVE GPS CAPTURE
     // =========================================================================
-    function buildCustomerBookingURL(entry = null) {
-      let baseUrl = `${window.location.origin}${window.location.pathname}`;
-      if (!window.location.origin || window.location.origin === 'null' || window.location.protocol === 'about:') {
-        baseUrl = window.location.href.split('?')[0].split('#')[0];
+    function getAppBaseURL() {
+      const loc = window.location;
+      if (loc.origin && loc.origin !== 'null') {
+        return `${loc.origin}${loc.pathname}`;
       }
+      return loc.href.split('?')[0].split('#')[0];
+    }
+
+    function buildCustomerBookingURL(entry = null) {
       const shopId = currentUser?.id || 'ADMIN-01';
       const params = new URLSearchParams();
       params.set('book', '1');
@@ -2030,27 +2323,27 @@
         if (entry.customerName) params.set('cust', entry.customerName);
         if (entry.customerPhone) params.set('phone', entry.customerPhone);
         if (entry.brand) params.set('ro', entry.brand);
-        if (entry.nextDueDate) params.set('due', entry.nextDueDate);
         if (entry.area) params.set('area', entry.area);
+        if (entry.nextDueDate) params.set('due', entry.nextDueDate);
         if (entry.billNo) params.set('bill', entry.billNo);
       }
-      return `${baseUrl}?${params.toString()}`;
+      return `${getAppBaseURL()}?${params.toString()}`;
     }
 
-    function copyTextToClipboardSafe(text, successMsg) {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
+    function copyTextToClipboardSafe(text, successMsg = 'Link copied!') {
       try {
+        const temp = document.createElement('textarea');
+        temp.value = text;
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
         document.execCommand('copy');
+        temp.remove();
         showToast(successMsg);
       } catch (e) {
-        showToast('Could not copy automatically.', 'error');
+        showToast('Unable to copy automatically. Please copy from URL bar.', 'error');
       }
-      document.body.removeChild(ta);
     }
 
     function copySampleBookingLink() {
@@ -2058,36 +2351,35 @@
       copyTextToClipboardSafe(url, 'Customer booking portal link copied!');
     }
 
-    function previewCustomerBookingPortal(entryId = null) {
-      const entry = entryId ? (appState?.entries || []).find(e => e.id === entryId) : null;
+    function previewCustomerBookingPortal() {
+      const shopId = currentUser?.id || 'ADMIN-01';
       const params = new URLSearchParams();
       params.set('book', '1');
-      params.set('shop', currentUser?.id || 'ADMIN-01');
-      if (entry) {
-        params.set('cust', entry.customerName || '');
-        params.set('phone', entry.customerPhone || '');
-        params.set('ro', entry.brand || '');
-        params.set('due', entry.nextDueDate || '');
-        params.set('area', entry.area || '');
-        params.set('bill', entry.billNo || '');
-      }
+      params.set('shop', shopId);
       openCustomerBookingPortalFromParams(params, true);
     }
 
-    function openCustomerBookingPortalFromParams(params, isInternalPreview = false) {
+    async function openCustomerBookingPortalFromParams(params, isInternalPreview = false) {
+      if (window.__firebaseBridge && !window.__firebaseBridge.ready) {
+        await window.__firebaseBridge.init();
+      }
       accountsStore = loadAccountsStore();
       const shopId = params.get('shop') || 'ADMIN-01';
       const targetUser = accountsStore.users.find(u => u.id === shopId) || accountsStore.users[0];
       let targetWs = null;
-      try {
-        const raw = localStorage.getItem(getWorkspaceStorageKey(targetUser.id));
-        if (raw) targetWs = JSON.parse(raw);
-      } catch (e) {}
+      if (window.__firebaseBridge?.ready) {
+        targetWs = await window.__firebaseBridge.fetchWorkspaceOnce(targetUser.id);
+      }
+      if (!targetWs) {
+        try {
+          const raw = localStorage.getItem(getWorkspaceStorageKey(targetUser.id));
+          if (raw) targetWs = JSON.parse(raw);
+        } catch (e) {}
+      }
 
-      const shopSettings = targetWs?.settings || {};
-      const bizName = shopSettings.bizName || targetUser?.bizName || 'AquaPure RO Care';
-      const tagline = shopSettings.tagline || 'Authorized RO Water Purifier Maintenance & Filter Service';
-      const shopPhone = targetUser?.phone || shopSettings.phone || '+91 98421 00000';
+      const bizName = targetWs?.settings?.bizName || targetUser?.bizName || 'AquaPure RO Care';
+      const tagline = targetWs?.settings?.tagline || 'Authorized RO Water Purifier Maintenance & Filter Service';
+      const shopPhone = targetWs?.settings?.phone || targetUser?.phone || '+91 98421 00000';
 
       bookingPortalContext = {
         shopId: targetUser.id,
@@ -2098,54 +2390,45 @@
       };
 
       document.getElementById('auth-screen').classList.add('hidden');
-      document.getElementById('lock-screen').classList.add('hidden');
       document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('lock-screen').classList.add('hidden');
       document.getElementById('customer-booking-portal').classList.remove('hidden');
 
       const backBtn = document.getElementById('cb-back-to-admin-btn');
       if (backBtn) {
-        if (isInternalPreview || currentUser) {
-          backBtn.classList.remove('hidden');
-        } else {
-          backBtn.classList.add('hidden');
-        }
+        if (isInternalPreview || currentUser) backBtn.classList.remove('hidden');
+        else backBtn.classList.add('hidden');
       }
 
       document.getElementById('cb-shop-name').textContent = bizName;
       document.getElementById('cb-shop-sub').textContent = tagline;
       document.getElementById('cb-shop-phone-footer').textContent = shopPhone;
 
-      document.getElementById('cust-booking-form').classList.remove('hidden');
-      document.getElementById('cust-booking-success').classList.add('hidden');
-
       document.getElementById('cb-cust-name').value = params.get('cust') || '';
       document.getElementById('cb-cust-phone').value = params.get('phone') || '';
-      document.getElementById('cb-ro-model').value = params.get('ro') || 'RO Water Purifier';
-      document.getElementById('cb-pref-date').value = params.get('due') && params.get('due') >= getTodayISO() ? params.get('due') : getTodayISO();
-      document.getElementById('cb-address').value = params.get('area') ? `${params.get('area')}, ` : '';
-      document.getElementById('cb-notes').value = '';
-      document.getElementById('cb-gps-lat').value = '';
-      document.getElementById('cb-gps-lng').value = '';
-      document.getElementById('cb-gps-url').value = '';
-      document.getElementById('cb-gps-preview').classList.add('hidden');
-      document.getElementById('cb-gps-status').textContent = 'Tap "Capture Live GPS" so our technician reaches your doorstep accurately.';
+      document.getElementById('cb-ro-model').value = params.get('ro') || '';
+      document.getElementById('cb-address').value = params.get('area') || '';
+      document.getElementById('cb-pref-date').value = params.get('due') || getTodayISO();
 
-      const ctxBanner = document.getElementById('cb-renewal-context-banner');
-      const ctxText = document.getElementById('cb-renewal-context-text');
+      const banner = document.getElementById('cb-renewal-context-banner');
+      const bannerTxt = document.getElementById('cb-renewal-context-text');
       if (params.get('due')) {
-        ctxBanner.classList.remove('hidden');
-        ctxText.textContent = `Periodic maintenance due on ${formatIndianDate(params.get('due'))}${params.get('bill') ? ' (Ref: ' + params.get('bill') + ')' : ''}`;
+        banner.classList.remove('hidden');
+        bannerTxt.textContent = `Periodic maintenance due date: ${formatIndianDate(params.get('due'))}${params.get('bill') ? ' • Ref: ' + params.get('bill') : ''}`;
       } else {
-        ctxBanner.classList.add('hidden');
+        banner.classList.add('hidden');
       }
+
+      document.getElementById('cust-booking-form').classList.remove('hidden');
+      document.getElementById('cust-booking-success').classList.add('hidden');
     }
 
     function captureCustomerGPSLocation() {
       const statusEl = document.getElementById('cb-gps-status');
       const btn = document.getElementById('cb-gps-btn');
       if (!navigator.geolocation) {
-        statusEl.textContent = 'GPS not supported on this browser. Please enter your full address above.';
-        showToast('GPS is not supported on this browser.', 'error');
+        statusEl.textContent = 'GPS is not supported on this browser. Please enter your full door address above.';
+        showToast('GPS not supported on this browser.', 'error');
         return;
       }
 
@@ -2182,7 +2465,7 @@
       );
     }
 
-    function submitCustomerBookingForm(event) {
+    async function submitCustomerBookingForm(event) {
       event.preventDefault();
       if (!bookingPortalContext) return;
 
@@ -2205,10 +2488,15 @@
       const shopId = bookingPortalContext.shopId;
       const wsKey = getWorkspaceStorageKey(shopId);
       let targetWs = null;
-      try {
-        const raw = localStorage.getItem(wsKey);
-        if (raw) targetWs = JSON.parse(raw);
-      } catch (e) {}
+      if (window.__firebaseBridge?.ready) {
+        targetWs = await window.__firebaseBridge.fetchWorkspaceOnce(shopId);
+      }
+      if (!targetWs) {
+        try {
+          const raw = localStorage.getItem(wsKey);
+          if (raw) targetWs = JSON.parse(raw);
+        } catch (e) {}
+      }
 
       if (!targetWs) {
         targetWs = createInitialWorkspaceData({ bizName: bookingPortalContext.bizName, phone: bookingPortalContext.shopPhone });
@@ -2239,6 +2527,9 @@
 
       targetWs.bookingRequests.unshift(newBooking);
       localStorage.setItem(wsKey, JSON.stringify(targetWs));
+      if (window.__firebaseBridge?.ready) {
+        await window.__firebaseBridge.saveWorkspaceToCloud(shopId, targetWs);
+      }
 
       if (currentUser && currentUser.id === shopId && appState) {
         appState.bookingRequests = targetWs.bookingRequests;
@@ -2396,6 +2687,9 @@
         address
       });
       localStorage.setItem(getWorkspaceStorageKey(newId), JSON.stringify(initialWs));
+      if (window.__firebaseBridge?.ready) {
+        window.__firebaseBridge.saveWorkspaceToCloud(newId, initialWs);
+      }
 
       newlyCreatedUserId = newId;
       const sub = getSubscriptionStatus(newUser);
@@ -2445,6 +2739,15 @@
       }
 
       ensureWorkspaceReminderSchema();
+
+      // Subscribe to real-time Cloud Firestore updates for this shop's workspace
+      if (window.__firebaseBridge?.ready) {
+        window.__firebaseBridge.listenToWorkspaceCloud(user.id);
+      } else if (window.__firebaseBridge) {
+        window.__firebaseBridge.init().then((ok) => {
+          if (ok) window.__firebaseBridge.listenToWorkspaceCloud(user.id);
+        });
+      }
 
       const adminTabBtn = document.getElementById('nav-tab-admin');
       if (adminTabBtn) {
@@ -2521,50 +2824,30 @@
       const tpl = customTemplate || rs.template || DEFAULT_REMINDER_TEMPLATE;
       const bookingLink = buildCustomerBookingURL(entry);
 
-      return tpl
+      let formatted = tpl
         .replace(/\{customer_name\}/g, entry.customerName || 'Valued Customer')
         .replace(/\{ro_model\}/g, entry.brand || 'RO Water Purifier')
         .replace(/\{due_date\}/g, formatIndianDate(entry.nextDueDate))
         .replace(/\{booking_link\}/g, bookingLink)
         .replace(/\{shop_name\}/g, s.bizName || currentUser?.bizName || 'RO Service Center')
         .replace(/\{shop_mobile\}/g, getRegisteredSenderMobile());
+
+      if (!formatted.includes(bookingLink)) {
+        formatted += `\n\nBook Certified Technician Online (Address & GPS):\n${bookingLink}`;
+      }
+
+      return formatted;
     }
 
-    function getDueReminderBuckets() {
-      if (!appState) return { dueToday: [], overdue: [], upcoming: [], allScheduled: [], newBookings: [] };
-      const todayISO = getTodayISO();
-      const thirtyDaysAheadISO = getOffsetDateISO(30);
-
-      const allScheduled = (appState.entries || [])
-        .filter(e => Boolean(e.nextDueDate))
-        .sort((a, b) => (a.nextDueDate || '').localeCompare(b.nextDueDate || ''));
-
-      const dueToday = allScheduled.filter(e => e.nextDueDate === todayISO);
-      const overdue = allScheduled.filter(e => e.nextDueDate < todayISO && e.reminderStatus !== 'Completed');
-      const upcoming = allScheduled.filter(e => e.nextDueDate > todayISO && e.nextDueDate <= thirtyDaysAheadISO);
-      const newBookings = (appState.bookingRequests || []).filter(b => b.status === 'Awaiting Technician' || b.status === 'New Request');
-
-      return { dueToday, overdue, upcoming, allScheduled, newBookings };
-    }
-
-    function saveReminderAutomationSettings() {
-      if (!appState) return;
-      ensureWorkspaceReminderSchema();
-      appState.reminderSettings.autoEnabled = Boolean(document.getElementById('rem-auto-enabled')?.checked);
-      appState.reminderSettings.channel = document.getElementById('rem-auto-channel')?.value || 'WhatsApp + SMS Auto';
-      appState.reminderSettings.includeOverdue = document.getElementById('rem-include-overdue')?.value || 'yes';
-      appState.reminderSettings.webhookUrl = (document.getElementById('rem-webhook-url')?.value || '').trim();
-      appState.reminderSettings.template = (document.getElementById('rem-msg-template')?.value || DEFAULT_REMINDER_TEMPLATE).trim();
-      saveState();
-      updateReminderBadgesAndDashboardWidget();
-      showToast('Reminder automation settings saved.');
-    }
-
-    function resetReminderTemplate() {
+    function insertBookingLinkTokenIntoTemplate() {
       const box = document.getElementById('rem-msg-template');
-      if (box) {
-        box.value = DEFAULT_REMINDER_TEMPLATE;
+      if (!box) return;
+      if (!box.value.includes('{booking_link}')) {
+        box.value = `${box.value.trim()}\n\nBook Technician Online:\n{booking_link}`;
         saveReminderAutomationSettings();
+        showToast('Added {booking_link} to your renewal message template!');
+      } else {
+        showToast('{booking_link} is already included in your template.');
       }
     }
 
@@ -2685,7 +2968,6 @@
         sumText.innerHTML = `<strong class="text-emerald-300">${newBookings.length} Awaiting Online Booking(s)</strong> • <strong class="text-gold-300">${dueToday.length} Due Today</strong> • <strong class="text-rose-400">${overdue.length} Overdue</strong> • <strong class="text-sky-300">${upcoming.length} Upcoming (30d)</strong>`;
       }
 
-      // Render Incoming Customer Bookings on Dashboard (Awaiting List)
       const bookingsStrip = document.getElementById('dash-incoming-bookings-strip');
       const bookingsGrid = document.getElementById('dash-incoming-bookings-grid');
       const awaitingCountEl = document.getElementById('dash-awaiting-count');
@@ -2784,7 +3066,7 @@
       document.getElementById('rem-webhook-url').value = rs.webhookUrl || '';
       document.getElementById('rem-msg-template').value = rs.template || DEFAULT_REMINDER_TEMPLATE;
 
-      const { dueToday, overdue, upcoming, allScheduled, newBookings } = getDueReminderBuckets();
+      const { dueToday, overdue, upcoming, allScheduled } = getDueReminderBuckets();
       document.getElementById('rem-tab-count-bookings').textContent = String((appState.bookingRequests || []).length);
       document.getElementById('rem-tab-count-today').textContent = String(dueToday.length);
       document.getElementById('rem-tab-count-overdue').textContent = String(overdue.length);
@@ -2940,15 +3222,19 @@
             </td>
             <td class="py-3 px-3.5 text-right whitespace-nowrap">
               <div class="inline-flex items-center gap-1.5">
-                <button type="button" onclick="quickSendWhatsAppReminder('${entry.id}')" title="Send WhatsApp Reminder + Booking Link" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1">
+                <button type="button" onclick="quickSendWhatsAppReminder('${entry.id}')" title="Send WhatsApp Renewal Msg + Booking Link" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1">
                   <i class="fa-brands fa-whatsapp"></i>
-                  <span class="hidden sm:inline">WhatsApp</span>
+                  <span class="hidden sm:inline">WP + Link</span>
                 </button>
-                <button type="button" onclick="quickSendSMSReminder('${entry.id}')" title="Send SMS Reminder + Booking Link" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1">
+                <button type="button" onclick="quickSendSMSReminder('${entry.id}')" title="Send SMS Renewal Msg + Booking Link" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1">
                   <i class="fa-solid fa-comment-sms"></i>
-                  <span class="hidden sm:inline">SMS</span>
+                  <span class="hidden sm:inline">SMS + Link</span>
                 </button>
-                <button type="button" onclick="openReminderDispatchModal('${entry.id}')" title="Customize Msg / Reschedule Date" class="px-2.5 py-1.5 rounded-lg bg-obsidian-750 hover:bg-obsidian-700 text-gold-300 border border-gold-400/30 text-xs font-semibold">
+                <button type="button" onclick="copyCustomerBookingLinkById('${entry.id}')" title="Copy Customer Online Booking Link" class="px-2.5 py-1.5 rounded-lg bg-obsidian-750 hover:bg-obsidian-700 text-sky-300 border border-sky-500/35 text-xs font-semibold flex items-center gap-1">
+                  <i class="fa-solid fa-link"></i>
+                  <span class="hidden lg:inline">Link</span>
+                </button>
+                <button type="button" onclick="openReminderDispatchModal('${entry.id}')" title="Customize Msg & Link / Reschedule Date" class="px-2.5 py-1.5 rounded-lg bg-obsidian-750 hover:bg-obsidian-700 text-gold-300 border border-gold-400/30 text-xs font-semibold">
                   <i class="fa-solid fa-sliders"></i>
                 </button>
                 <button type="button" onclick="bookServiceFromReminder('${entry.id}')" title="Book Service Visit Now" class="px-2.5 py-1.5 rounded-lg gold-gradient-bg text-xs font-bold">
@@ -2964,12 +3250,39 @@
     function openReminderDispatchModal(entryId) {
       const entry = (appState?.entries || []).find(e => e.id === entryId);
       if (!entry) return;
+      const bookingLink = buildCustomerBookingURL(entry);
       document.getElementById('rem-modal-entry-id').value = entry.id;
       document.getElementById('rem-modal-sender').textContent = getRegisteredSenderMobile();
       document.getElementById('rem-modal-recipient').textContent = `${entry.customerName} (${entry.customerPhone})`;
+      document.getElementById('rem-modal-booking-link-input').value = bookingLink;
       document.getElementById('rem-modal-message-box').value = formatReminderMessage(entry);
       document.getElementById('rem-modal-next-date').value = entry.nextDueDate || getTodayISO();
       document.getElementById('reminder-dispatch-modal').classList.remove('hidden');
+    }
+
+    function ensureBookingLinkInModalMessage() {
+      const msgBox = document.getElementById('rem-modal-message-box');
+      const linkInput = document.getElementById('rem-modal-booking-link-input');
+      if (!msgBox || !linkInput || !linkInput.value) return;
+      if (!msgBox.value.includes(linkInput.value)) {
+        msgBox.value = `${msgBox.value.trim()}\n\nBook Technician Online (Address & GPS):\n${linkInput.value}`;
+        showToast('Online booking link added to the message!');
+      } else {
+        showToast('The booking link is already included in the message text.');
+      }
+    }
+
+    function copyModalCustomerBookingLink() {
+      const linkInput = document.getElementById('rem-modal-booking-link-input');
+      if (!linkInput || !linkInput.value) return;
+      copyTextToClipboardSafe(linkInput.value, 'Customer online booking link copied!');
+    }
+
+    function copyCustomerBookingLinkById(entryId) {
+      const entry = (appState?.entries || []).find(e => e.id === entryId);
+      if (!entry) return;
+      const url = buildCustomerBookingURL(entry);
+      copyTextToClipboardSafe(url, `Booking link copied for ${entry.customerName}!`);
     }
 
     function closeReminderDispatchModal() {
@@ -2996,6 +3309,7 @@
       entry.nextDueDate = newDate;
       entry.reminderStatus = 'Scheduled';
       saveState();
+      document.getElementById('rem-modal-booking-link-input').value = buildCustomerBookingURL(entry);
       document.getElementById('rem-modal-message-box').value = formatReminderMessage(entry);
       updateReminderBadgesAndDashboardWidget();
       renderRemindersTab();
@@ -3031,7 +3345,11 @@
       const entryId = document.getElementById('rem-modal-entry-id')?.value;
       const entry = (appState?.entries || []).find(e => e.id === entryId);
       if (!entry) return;
-      const msgText = (document.getElementById('rem-modal-message-box')?.value || formatReminderMessage(entry)).trim();
+      const bookingLink = buildCustomerBookingURL(entry);
+      let msgText = (document.getElementById('rem-modal-message-box')?.value || formatReminderMessage(entry)).trim();
+      if (!msgText.includes(bookingLink)) {
+        msgText += `\n\nBook Technician Online:\n${bookingLink}`;
+      }
 
       recordManualReminderDispatch(entry, channel, msgText);
       closeReminderDispatchModal();
@@ -4221,10 +4539,8 @@
 
       if (currentUser.role === 'admin') {
         appState.settings = updated;
-        currentUser.phone = updated.phone;
         saveState();
         updateHeaderBranding();
-        updateReminderBadgesAndDashboardWidget();
         showToast('Admin shop settings saved!');
         return;
       }
@@ -4267,7 +4583,7 @@
     }
 
     // =========================================================================
-    // SUPER ADMIN CONTROL CENTER
+    // SUPER ADMIN CONTROL CENTER (EXPIRY EDIT, UNDO, APPROVE/REJECT SETTINGS)
     // =========================================================================
     function pushAdminUndoSnapshot(label, targetUserId = null) {
       const snapshot = {
@@ -4301,6 +4617,9 @@
       saveAccountsStore();
       if (snap.targetUserId && snap.targetWsJson) {
         localStorage.setItem(getWorkspaceStorageKey(snap.targetUserId), snap.targetWsJson);
+        if (window.__firebaseBridge?.ready) {
+          window.__firebaseBridge.saveWorkspaceToCloud(snap.targetUserId, JSON.parse(snap.targetWsJson));
+        }
       }
       renderAdminPanel();
       showToast(`Reverted: ${snap.label}`);
@@ -4322,6 +4641,20 @@
       accountsStore = loadAccountsStore();
       updateAdminRequestBadge();
       updateAdminUndoButton();
+
+      const cfgInput = document.getElementById('admin-firebase-cfg-input');
+      const statusTxt = document.getElementById('admin-cloud-status-text');
+      if (cfgInput && !cfgInput.value) {
+        cfgInput.value = localStorage.getItem('aqualedger_custom_firebase_cfg') || '';
+      }
+      if (statusTxt) {
+        statusTxt.textContent = window.__firebaseBridge?.ready
+          ? 'Status: Connected & Syncing (billing-software-9f6c5)'
+          : 'Status: Offline / Check Firestore Rules';
+        statusTxt.className = window.__firebaseBridge?.ready
+          ? 'text-[11px] font-mono font-bold text-emerald-400'
+          : 'text-[11px] font-mono font-bold text-amber-300';
+      }
 
       const reqList = document.getElementById('admin-requests-list');
       const usersWithReqs = accountsStore.users.filter(u => u.role !== 'admin' && u.pendingSettingsRequest);
@@ -4407,7 +4740,9 @@
       pushAdminUndoSnapshot(`Set expiry for ${userId}`);
       const chosenEndOfDay = new Date(inputEl.value + 'T23:59:59').getTime();
       user.expiresAt = chosenEndOfDay;
-      if (chosenEndOfDay > Date.now()) user.manualLocked = false;
+      if (chosenEndOfDay > Date.now()) {
+        user.manualLocked = false;
+      }
       saveAccountsStore();
       renderAdminPanel();
       showToast(`Updated expiry for ${userId} to ${formatIndianDate(inputEl.value)}.`);
@@ -4458,6 +4793,9 @@
           footerNote: req.footerNote
         };
         localStorage.setItem(getWorkspaceStorageKey(userId), JSON.stringify(ws));
+        if (window.__firebaseBridge?.ready) {
+          window.__firebaseBridge.saveWorkspaceToCloud(userId, ws);
+        }
       }
 
       user.pendingSettingsRequest = null;
@@ -4474,6 +4812,54 @@
       saveAccountsStore();
       renderAdminPanel();
       showToast(`Rejected setting change request for ${userId}.`);
+    }
+
+    async function saveAndConnectFirebaseConfig() {
+      const raw = (document.getElementById('admin-firebase-cfg-input')?.value || '').trim();
+      if (!raw) {
+        showToast('Please paste your firebaseConfig JSON object first.', 'error');
+        return;
+      }
+      try {
+        const normalized = raw
+          .replace(/\/\/.*$/gm, '')
+          .replace(/^[^{]*/, '')
+          .replace(/[^}]*$/, '')
+          .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+          .replace(/'/g, '"')
+          .replace(/,\s*}/g, '}');
+        const parsed = JSON.parse(normalized);
+        if (!parsed.apiKey || !parsed.projectId) {
+          showToast('Invalid config: apiKey and projectId are required.', 'error');
+          return;
+        }
+        localStorage.setItem('aqualedger_custom_firebase_cfg', JSON.stringify(parsed));
+        showToast('Cloud config saved! Connecting to Firestore...');
+        const ok = await window.__firebaseBridge.init();
+        if (ok && currentUser) {
+          await window.__firebaseBridge.saveAccountsToCloud(accountsStore);
+          await window.__firebaseBridge.saveWorkspaceToCloud(currentUser.id, appState);
+          window.__firebaseBridge.listenToWorkspaceCloud(currentUser.id);
+          renderAdminPanel();
+          showToast('Cloud Storage Connected & Synced!');
+        } else {
+          showToast('Could not connect. Ensure Anonymous Auth & Firestore are enabled in Firebase Console.', 'error');
+        }
+      } catch (err) {
+        showToast('Invalid JSON format. Copy the { apiKey: ... } object from Firebase Console.', 'error');
+      }
+    }
+
+    async function clearCustomFirebaseConfig() {
+      localStorage.removeItem('aqualedger_custom_firebase_cfg');
+      const cfgInput = document.getElementById('admin-firebase-cfg-input');
+      if (cfgInput) cfgInput.value = '';
+      if (window.__firebaseBridge) {
+        await window.__firebaseBridge.init();
+        if (currentUser) window.__firebaseBridge.listenToWorkspaceCloud(currentUser.id);
+      }
+      renderAdminPanel();
+      showToast('Reverted to default project config (billing-software-9f6c5).');
     }
 
     // =========================================================================
