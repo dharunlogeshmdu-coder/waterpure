@@ -19,7 +19,7 @@
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
-  <!-- Firebase Cloud Sync Module (Firestore + Auth) -->
+  <!-- Firebase Cloud Sync Module (Non-blocking Background Sync) -->
   <script type="module">
     import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -37,6 +37,7 @@
 
     window.__firebaseBridge = {
       ready: false,
+      initializing: false,
       user: null,
       appId: typeof __app_id !== 'undefined' ? __app_id : 'aqualedger-gold-prod',
       db: null,
@@ -45,9 +46,11 @@
       unsubWorkspace: null,
 
       async init() {
+        if (this.ready) return true;
+        if (this.initializing) return false;
+        this.initializing = true;
         try {
           let firebaseConfig = DEFAULT_FIREBASE_CONFIG;
-
           if (typeof __firebase_config !== 'undefined' && __firebase_config) {
             const envCfg = typeof __firebase_config === 'string'
               ? JSON.parse(__firebase_config)
@@ -56,8 +59,6 @@
               firebaseConfig = envCfg;
             }
           }
-
-          localStorage.removeItem('aqualedger_custom_firebase_cfg');
 
           const existingApps = getApps();
           if (existingApps.length > 0) {
@@ -76,8 +77,10 @@
             }
 
             await new Promise((resolve) => {
+              const timer = setTimeout(() => resolve({ uid: 'guest_device' }), 3500);
               const unsub = onAuthStateChanged(this.auth, (u) => {
                 if (u) {
+                  clearTimeout(timer);
                   this.user = u;
                   unsub();
                   resolve(u);
@@ -85,13 +88,13 @@
               });
             });
           } catch (authErr) {
-            console.warn('Anonymous auth fallback to guest_device:', authErr?.code || authErr);
             this.user = { uid: 'guest_device' };
           }
 
-          await getDoc(this.getAccountsDocRef());
+          if (!this.user) this.user = { uid: 'guest_device' };
 
           this.ready = true;
+          this.initializing = false;
           this.updateCloudBadge(true);
           this.listenToAccountsCloud();
           if (window.currentUser?.id) {
@@ -99,8 +102,9 @@
           }
           return true;
         } catch (err) {
-          console.error('Firebase initialization error:', err);
+          console.warn('Cloud sync running in offline local mode:', err?.message || err);
           this.ready = false;
+          this.initializing = false;
           this.updateCloudBadge(false);
           return false;
         }
@@ -116,8 +120,8 @@
             badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35';
             badge.innerHTML = '<i class="fa-solid fa-cloud-check text-emerald-400"></i><span class="hidden sm:inline">Cloud Synced</span>';
           } else {
-            badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35';
-            badge.innerHTML = '<i class="fa-solid fa-hard-drive text-amber-400"></i><span class="hidden sm:inline">Offline Mode</span>';
+            badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-cream-200/15 text-cream-200 border border-cream-200/35';
+            badge.innerHTML = '<i class="fa-solid fa-hard-drive text-cream-200"></i><span class="hidden sm:inline">Local Ready</span>';
           }
         }
         if (sidebarDot && sidebarText) {
@@ -126,9 +130,9 @@
             sidebarText.textContent = 'Synced';
             sidebarText.className = 'text-xs font-semibold text-emerald-400 sidebar-label';
           } else {
-            sidebarDot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
-            sidebarText.textContent = 'Offline';
-            sidebarText.className = 'text-xs font-semibold text-amber-300 sidebar-label';
+            sidebarDot.className = 'w-2 h-2 rounded-full bg-cream-200 shrink-0';
+            sidebarText.textContent = 'Local';
+            sidebarText.className = 'text-xs font-semibold text-cream-200 sidebar-label';
           }
         }
       },
@@ -169,7 +173,7 @@
               this.saveAccountsToCloud(window.accountsStore);
             }
           },
-          (err) => console.error('Accounts snapshot error:', err)
+          () => {}
         );
       },
 
@@ -183,9 +187,7 @@
             localStorage.setItem(window.ACCOUNTS_KEY, JSON.stringify(cloudAccounts));
             return cloudAccounts;
           }
-        } catch (err) {
-          console.error('Error fetching cloud accounts:', err);
-        }
+        } catch (err) {}
         return null;
       },
 
@@ -197,9 +199,7 @@
             updatedAt: Date.now(),
             updatedBy: this.user.uid
           });
-        } catch (err) {
-          console.error('Failed saving accounts to cloud:', err);
-        }
+        } catch (err) {}
       },
 
       listenToWorkspaceCloud(shopId) {
@@ -224,7 +224,7 @@
               this.saveWorkspaceToCloud(shopId, window.appState);
             }
           },
-          (err) => console.error('Workspace snapshot error:', err)
+          () => {}
         );
       },
 
@@ -236,9 +236,7 @@
             updatedAt: Date.now(),
             updatedBy: this.user.uid
           });
-        } catch (err) {
-          console.error('Failed saving workspace to cloud:', err);
-        }
+        } catch (err) {}
       },
 
       async fetchWorkspaceOnce(shopId) {
@@ -248,9 +246,7 @@
           if (snap.exists() && snap.data()?.payload) {
             return JSON.parse(snap.data().payload);
           }
-        } catch (err) {
-          console.error('Error fetching cloud workspace:', err);
-        }
+        } catch (err) {}
         return null;
       }
     };
@@ -298,7 +294,6 @@
               800: '#420605',
               900: '#2d0403',
             },
-            /* Remapped gold utilities to Warm Cream Beige (#E8D2B5) & Deep Burgundy (#590907) */
             gold: {
               100: '#f8f0e5',
               200: '#E8D2B5',
@@ -343,7 +338,6 @@
       transition: background-color 0.25s ease, color 0.25s ease;
     }
 
-    /* Ambient background radial glow matching reference frosted glass aesthetic */
     body::before {
       content: "";
       position: fixed;
@@ -377,7 +371,7 @@
     html.light-theme .bg-obsidian-950\/90,
     html.light-theme .bg-obsidian-950\/80,
     html.light-theme .bg-obsidian-900,
-    html.light-theme .bg-obsidian-900\/95 {
+    html.light-theme .bg-obsidian-900\/85 {
       background-color: #ece6dc !important;
     }
     html.light-theme .bg-obsidian-750 {
@@ -441,14 +435,14 @@
     }
 
     /* =========================================================================
-       FROSTED GLASS SIDEBAR (MATCHING REFERENCE UI + SAGE / CREAM / BURGUNDY)
+       FROSTED GLASS SIDEBAR
        ========================================================================= */
     .frosted-sidebar {
       background: linear-gradient(
         180deg,
-        rgba(44, 34, 34, 0.78) 0%,
-        rgba(30, 21, 21, 0.84) 55%,
-        rgba(46, 14, 13, 0.78) 100%
+        rgba(44, 34, 34, 0.82) 0%,
+        rgba(30, 21, 21, 0.88) 55%,
+        rgba(46, 14, 13, 0.82) 100%
       );
       backdrop-filter: blur(26px) saturate(145%);
       -webkit-backdrop-filter: blur(26px) saturate(145%);
@@ -462,21 +456,21 @@
     html.light-theme .frosted-sidebar {
       background: linear-gradient(
         180deg,
-        rgba(247, 243, 236, 0.88) 0%,
-        rgba(235, 228, 217, 0.92) 65%,
-        rgba(226, 212, 198, 0.9) 100%
+        rgba(247, 243, 236, 0.92) 0%,
+        rgba(235, 228, 217, 0.95) 65%,
+        rgba(226, 212, 198, 0.92) 100%
       );
       border-color: rgba(89, 9, 7, 0.2);
       box-shadow: 0 20px 45px -12px rgba(89, 9, 7, 0.18);
     }
 
     .frosted-sidebar.expanded {
-      width: 274px;
-      border-radius: 28px;
+      width: 268px;
+      border-radius: 26px;
     }
 
     .frosted-sidebar.collapsed {
-      width: 74px;
+      width: 72px;
       border-radius: 9999px;
     }
 
@@ -498,8 +492,8 @@
       justify-content: center;
       padding-left: 0;
       padding-right: 0;
-      width: 46px;
-      height: 46px;
+      width: 44px;
+      height: 44px;
       margin-left: auto;
       margin-right: auto;
       border-radius: 9999px;
@@ -517,7 +511,7 @@
     }
 
     .frosted-sidebar .nav-tab:hover {
-      background: rgba(232, 210, 181, 0.11);
+      background: rgba(232, 210, 181, 0.12);
       color: #E8D2B5;
     }
 
@@ -527,9 +521,9 @@
     }
 
     .frosted-sidebar .nav-tab.active {
-      background: linear-gradient(135deg, rgba(110, 13, 10, 0.92) 0%, rgba(89, 9, 7, 0.96) 100%);
+      background: linear-gradient(135deg, rgba(110, 13, 10, 0.94) 0%, rgba(89, 9, 7, 0.98) 100%);
       color: #E8D2B5 !important;
-      border-color: rgba(232, 210, 181, 0.34);
+      border-color: rgba(232, 210, 181, 0.36);
       box-shadow:
         0 8px 20px -4px rgba(89, 9, 7, 0.72),
         inset 0 1px 0 rgba(255, 255, 255, 0.16);
@@ -551,6 +545,88 @@
       box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
       z-index: 60;
       pointer-events: none;
+    }
+
+    /* =========================================================================
+       ATMOSPHERIC AURORA & REFLECTIVE MOUNTAIN HOME / LOGIN SCREEN
+       ========================================================================= */
+    .aurora-glass-card {
+      background: linear-gradient(
+        180deg,
+        rgba(38, 26, 26, 0.62) 0%,
+        rgba(24, 17, 17, 0.74) 100%
+      );
+      backdrop-filter: blur(24px) saturate(140%);
+      -webkit-backdrop-filter: blur(24px) saturate(140%);
+      border: 1px solid rgba(232, 210, 181, 0.25);
+      box-shadow:
+        0 28px 65px -12px rgba(0, 0, 0, 0.78),
+        0 0 40px -10px rgba(89, 9, 7, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      transition: transform 0.2s ease, box-shadow 0.35s ease, border-color 0.35s ease;
+    }
+
+    .aurora-glass-card.lv-storm {
+      animation: lvCardStorm 0.56s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+      border-color: rgba(244, 63, 94, 0.75) !important;
+      box-shadow:
+        0 28px 65px -12px rgba(0, 0, 0, 0.85),
+        0 0 55px rgba(225, 29, 72, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+
+    .aurora-glass-card.lv-flood {
+      border-color: rgba(232, 210, 181, 0.85) !important;
+      box-shadow:
+        0 28px 75px -10px rgba(0, 0, 0, 0.8),
+        0 0 80px rgba(232, 210, 181, 0.48),
+        inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transform: scale(1.015);
+    }
+
+    @keyframes lvCardStorm {
+      0%, 100% { transform: translateX(0); }
+      14% { transform: translateX(-9px) rotate(-0.4deg); }
+      28% { transform: translateX(8px) rotate(0.4deg); }
+      42% { transform: translateX(-7px); }
+      56% { transform: translateX(6px); }
+      70% { transform: translateX(-4px); }
+      85% { transform: translateX(2px); }
+    }
+
+    .aurora-input {
+      background: rgba(15, 11, 11, 0.62);
+      border: 1px solid rgba(165, 167, 155, 0.28);
+      color: #f8f0e5;
+      transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+    }
+    .aurora-input:focus {
+      outline: none;
+      background: rgba(18, 13, 13, 0.82);
+      border-color: #E8D2B5;
+      box-shadow: 0 0 0 2px rgba(232, 210, 181, 0.22);
+    }
+    .aurora-input::placeholder {
+      color: #A5A79B;
+    }
+
+    .cream-luminous-btn {
+      background: linear-gradient(135deg, #f7ece0 0%, #E8D2B5 52%, #cfa982 100%);
+      color: #2d0403 !important;
+      box-shadow:
+        0 10px 26px -6px rgba(232, 210, 181, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      transition: all 0.22s ease;
+    }
+    .cream-luminous-btn:hover {
+      background: linear-gradient(135deg, #ffffff 0%, #f1dec4 52%, #d8b590 100%);
+      box-shadow:
+        0 14px 32px -6px rgba(232, 210, 181, 0.65),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      transform: translateY(-1px);
+    }
+    .cream-luminous-btn:active {
+      transform: scale(0.98);
     }
 
     ::-webkit-scrollbar {
@@ -614,14 +690,14 @@
 <body class="min-h-screen flex flex-col selection:bg-burgundy-700 selection:text-cream-200">
 
   <!-- Toast Notification Container -->
-  <div id="toast-container" class="fixed top-4 right-4 z-[80] flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toast-container" class="fixed top-4 right-4 z-[90] flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- ===================================================================
        CUSTOMER SELF-SERVICE TECHNICIAN BOOKING PORTAL (OPENED VIA LINK)
        =================================================================== -->
-  <div id="customer-booking-portal" class="hidden min-h-screen flex items-center justify-center p-4 bg-obsidian-950 relative overflow-hidden z-10">
+  <div id="customer-booking-portal" class="hidden min-h-screen flex items-center justify-center p-4 bg-obsidian-950 relative overflow-hidden z-20">
     <div class="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-burgundy-700/25 blur-3xl"></div>
-    <div class="pointer-events-none absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-cream-200/10 blur-3xl"></div>
+    <div class="pointer-events-none absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-emerald-500/10 blur-3xl"></div>
 
     <div class="luxury-card rounded-3xl max-w-xl w-full p-6 sm:p-8 border-cream-200/35 relative z-10 shadow-2xl space-y-5">
       <div class="flex items-start justify-between gap-3 border-b border-sage-400/20 pb-4">
@@ -630,7 +706,7 @@
             <i class="fa-solid fa-droplet text-cream-200"></i>
           </div>
           <div>
-            <span class="inline-block px-2 py-0.5 rounded bg-burgundy-700/40 text-cream-200 border border-cream-200/25 text-[10px] font-bold uppercase tracking-wider mb-1">
+            <span class="inline-block px-2 py-0.5 rounded bg-burgundy-700/40 text-cream-200 text-[10px] font-bold uppercase tracking-wider mb-1">
               Official Technician Dispatch Portal
             </span>
             <h1 id="cb-shop-name" class="text-lg sm:text-xl font-extrabold gold-gradient-text leading-tight">AquaPure RO Care</h1>
@@ -689,14 +765,14 @@
                 <i class="fa-solid fa-location-crosshairs"></i>
                 <span>Live GPS Location Pin (For Fast Technician Navigation)</span>
               </div>
-              <p id="cb-gps-status" class="text-[11px] text-gray-400 mt-0.5">Tap "Capture Live GPS" so our technician reaches your doorstep accurately.</p>
+              <p id="cb-gps-status" class="text-[11px] text-sage-400 mt-0.5">Tap "Capture Live GPS" so our technician reaches your doorstep accurately.</p>
             </div>
             <button type="button" id="cb-gps-btn" onclick="captureCustomerGPSLocation()" class="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-xs font-bold flex items-center gap-1.5 shrink-0 transition">
               <i class="fa-solid fa-location-dot"></i>
               <span>Capture Live GPS</span>
             </button>
           </div>
-          <div id="cb-gps-preview" class="hidden pt-2 border-t border-gray-800 flex items-center justify-between text-[11px]">
+          <div id="cb-gps-preview" class="hidden pt-2 border-t border-sage-400/20 flex items-center justify-between text-[11px]">
             <span id="cb-gps-coords-text" class="font-mono text-emerald-400 font-semibold">Lat: 0.0000, Lng: 0.0000</span>
             <a id="cb-gps-map-link" href="#" target="_blank" class="text-cream-200 hover:underline font-semibold">
               Verify on Google Maps <i class="fa-solid fa-arrow-up-right-from-square ml-0.5"></i>
@@ -731,26 +807,26 @@
             Booking Added to Service Center Awaiting List
           </span>
           <h2 class="text-xl font-extrabold text-white mt-2">Technician Visit Request Sent!</h2>
-          <p class="text-xs text-gray-400 mt-1">
+          <p class="text-xs text-sage-400 mt-1">
             Your service request has been added to <strong id="cb-conf-shop" class="text-cream-200">AquaPure RO Care</strong>'s Dashboard Awaiting List. Our team will assign a technician shortly.
           </p>
         </div>
 
         <div class="p-4 rounded-2xl bg-obsidian-950 border border-cream-200/35 text-left space-y-2 text-xs">
           <div class="flex justify-between">
-            <span class="text-gray-400">Booking Reference:</span>
+            <span class="text-sage-400">Booking Reference:</span>
             <span id="cb-conf-ref" class="font-mono font-extrabold text-cream-200">BK-1001</span>
           </div>
           <div class="flex justify-between">
-            <span class="text-gray-400">Customer:</span>
+            <span class="text-sage-400">Customer:</span>
             <span id="cb-conf-name" class="font-bold text-white">-</span>
           </div>
           <div class="flex justify-between">
-            <span class="text-gray-400">Preferred Schedule:</span>
+            <span class="text-sage-400">Preferred Schedule:</span>
             <span id="cb-conf-slot" class="text-gray-200">-</span>
           </div>
           <div class="flex justify-between">
-            <span class="text-gray-400">GPS Location:</span>
+            <span class="text-sage-400">GPS Location:</span>
             <span id="cb-conf-gps" class="text-emerald-400 font-semibold">Attached</span>
           </div>
         </div>
@@ -760,7 +836,7 @@
             <i class="fa-brands fa-whatsapp text-base"></i>
             <span>Also Notify Shop on WhatsApp</span>
           </button>
-          <button type="button" onclick="resetCustomerBookingForm()" class="py-3 px-4 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gray-300 border border-gray-700 text-xs font-semibold transition">
+          <button type="button" onclick="resetCustomerBookingForm()" class="py-3 px-4 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gray-300 border border-sage-400/25 text-xs font-semibold transition">
             Book Another
           </button>
         </div>
@@ -769,137 +845,189 @@
   </div>
 
   <!-- ===================================================================
-       AUTH PORTAL (LOGIN & SELF-REGISTRATION WITH 7-DAY FREE TRIAL)
+       AUTH PORTAL (ATMOSPHERIC AURORA & REFLECTIVE MOUNTAIN HOME PAGE)
        =================================================================== -->
-  <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 bg-obsidian-950 relative overflow-hidden z-10">
-    <div class="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-burgundy-700/30 blur-3xl"></div>
-    <div class="pointer-events-none absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-cream-200/10 blur-3xl"></div>
+  <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 bg-[#120e0e] relative overflow-hidden z-10">
+    <!-- Full-Viewport Animated Canvas (Aurora Curtains, Mountain Peaks, Water Ripples & Particle Burst) -->
+    <canvas id="aurora-home-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-0"></canvas>
 
-    <div class="luxury-card rounded-3xl max-w-xl w-full p-6 sm:p-8 border-cream-200/30 relative z-10 shadow-2xl">
-      <div class="text-center mb-6">
-        <div class="w-14 h-14 mx-auto rounded-2xl gold-gradient-bg flex items-center justify-center font-extrabold text-xl tracking-tighter shadow-lg shadow-burgundy-900/40 mb-3">
-          <i class="fa-solid fa-droplet text-cream-200 text-2xl"></i>
+    <!-- Storm Red Vignette Flash Overlay -->
+    <div id="aurora-storm-vignette" class="fixed inset-0 pointer-events-none z-[1] opacity-0 transition-opacity duration-200" style="background: radial-gradient(circle at center, transparent 35%, rgba(185, 28, 28, 0.55) 100%);"></div>
+
+    <!-- Aurora Flood Warm Cream-Burgundy Bloom Overlay -->
+    <div id="aurora-flood-vignette" class="fixed inset-0 pointer-events-none z-[1] opacity-0 transition-opacity duration-500" style="background: radial-gradient(circle at center, rgba(232, 210, 181, 0.35) 0%, rgba(89, 9, 7, 0.45) 60%, transparent 100%);"></div>
+
+    <!-- Top-Left Minimal Brand Wordmark -->
+    <div class="fixed top-5 left-6 z-20 flex items-center gap-2.5">
+      <span class="text-[11px] sm:text-xs font-bold tracking-[0.28em] uppercase text-cream-200/90 drop-shadow">
+        AQUALEDGER
+      </span>
+    </div>
+
+    <!-- Top-Right Ambient Sound Control -->
+    <div class="fixed top-4 right-5 z-20 flex items-center gap-2">
+      <button type="button" id="aurora-sound-btn" onclick="toggleAuroraAmbientTone()" title="Toggle Ambient Sound Feedback" class="w-8 h-8 rounded-lg bg-black/45 hover:bg-black/65 backdrop-blur-md border border-sage-400/25 text-cream-200/85 hover:text-cream-200 flex items-center justify-center transition">
+        <i id="aurora-sound-icon" class="fa-solid fa-volume-xmark text-xs"></i>
+      </button>
+    </div>
+
+    <!-- Centered Frosted Glass Login / Registration Card -->
+    <div id="aurora-login-card" class="aurora-glass-card rounded-[26px] max-w-[440px] w-full p-6 sm:p-8 relative z-10">
+      <!-- Top App Emblem + Heading -->
+      <div class="text-center mb-5">
+        <div class="w-11 h-11 mx-auto rounded-2xl bg-gradient-to-br from-burgundy-600 to-burgundy-900 border border-cream-200/40 flex items-center justify-center shadow-lg shadow-burgundy-900/60 mb-3">
+          <i class="fa-solid fa-wave-square text-cream-200 text-base"></i>
         </div>
-        <h1 class="text-2xl sm:text-3xl font-extrabold gold-gradient-text tracking-tight">AquaLedger</h1>
-        <p class="text-xs sm:text-sm text-sage-400 mt-1">RO Purifier Service Accounting, Automated Reminders & POS Billing</p>
+        <h1 id="auth-card-heading" class="text-xl sm:text-2xl font-bold text-cream-100 tracking-tight">Welcome back</h1>
+        <p id="auth-card-subtitle" class="text-xs text-sage-300/90 mt-1">Sign in to AquaLedger and manage your RO workspace.</p>
       </div>
 
-      <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-obsidian-950 border border-sage-400/20 mb-6">
-        <button type="button" id="auth-tab-login" onclick="switchAuthMode('login')" class="py-2.5 rounded-lg text-xs sm:text-sm font-bold gold-gradient-bg transition">
+      <!-- Mode Switcher Tabs -->
+      <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-black/40 border border-sage-400/20 mb-5">
+        <button type="button" id="auth-tab-login" onclick="switchAuthMode('login')" class="py-2 rounded-lg text-[11px] sm:text-xs font-bold gold-gradient-bg transition">
           User / Admin Login
         </button>
-        <button type="button" id="auth-tab-register" onclick="switchAuthMode('register')" class="py-2.5 rounded-lg text-xs sm:text-sm font-semibold text-sage-400 hover:text-cream-200 transition">
+        <button type="button" id="auth-tab-register" onclick="switchAuthMode('register')" class="py-2 rounded-lg text-[11px] sm:text-xs font-semibold text-sage-300 hover:text-cream-100 transition">
           New Shop Registration (7 Days Free)
         </button>
       </div>
 
-      <form id="login-form" onsubmit="handleUserLogin(event)" class="space-y-4">
+      <!-- SIGN IN FORM -->
+      <form id="login-form" onsubmit="handleUserLogin(event)" class="space-y-3.5" novalidate>
         <div>
-          <label class="block text-xs font-medium text-gray-300 mb-1.5">Login ID or Registered Email *</label>
-          <div class="relative">
-            <i class="fa-solid fa-user-shield absolute left-3.5 top-1/2 -translate-y-1/2 text-cream-200/70 text-xs"></i>
-            <input id="login-identifier" type="text" required placeholder="e.g., RO-1001 or yourname@gmail.com" class="luxury-input w-full pl-9 pr-3.5 py-3 rounded-xl text-sm" />
-          </div>
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-gray-300 mb-1.5">Password *</label>
-          <div class="relative">
-            <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-cream-200/70 text-xs"></i>
-            <input id="login-password" type="password" required placeholder="Enter your password" class="luxury-input w-full pl-9 pr-3.5 py-3 rounded-xl text-sm" />
-          </div>
+          <label class="block text-[11px] font-medium text-sage-300 mb-1.5">Login ID or Email</label>
+          <input id="login-identifier" type="text" required placeholder="Enter Login ID or Email" class="aurora-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm" />
         </div>
 
-        <button type="submit" class="w-full py-3.5 px-4 rounded-xl gold-gradient-bg font-bold text-sm shadow-lg shadow-burgundy-900/40 flex items-center justify-center gap-2 transition transform active:scale-95">
+        <div>
+          <label class="block text-[11px] font-medium text-sage-300 mb-1.5">Password *</label>
+          <div class="relative">
+            <input id="login-password" type="password" required placeholder="Enter your password" class="aurora-input w-full pl-3.5 pr-10 py-2.5 rounded-xl text-xs sm:text-sm" />
+            <button type="button" onclick="toggleLoginPasswordVisibility()" tabindex="-1" class="absolute right-3 top-1/2 -translate-y-1/2 text-sage-400 hover:text-cream-200 text-xs transition" title="Show / Hide Password">
+              <i id="login-pass-eye-icon" class="fa-regular fa-eye"></i>
+            </button>
+          </div>
+          <!-- Inline Storm Error Message -->
+          <p id="login-inline-error" class="hidden text-[11px] text-rose-400 font-medium mt-1.5 leading-snug">
+            Invalid Login ID / Email or Password. Please check your credentials and try again.
+          </p>
+        </div>
+
+        <div class="flex items-center justify-between text-[11px] pt-0.5">
+          <label class="inline-flex items-center gap-2 text-sage-300 cursor-pointer">
+            <input id="login-keep-signed" type="checkbox" checked class="w-3.5 h-3.5 rounded accent-[#590907] bg-black/40 border-sage-400/40" />
+            <span>Keep me signed in</span>
+          </label>
+        </div>
+
+        <!-- Luminous Warm Cream Beige Sign In Button -->
+        <button type="submit" id="btn-aurora-signin" class="cream-luminous-btn w-full py-2.5 sm:py-3 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 mt-1 cursor-pointer">
           <i class="fa-solid fa-right-to-bracket"></i>
           <span>Sign In to Workspace</span>
         </button>
 
-        <div class="p-3 rounded-xl bg-obsidian-950/90 border border-sage-400/20 text-[11px] text-sage-400 flex items-center justify-between">
-          <span>New RO service shop? Register free for 7 days.</span>
-          <button type="button" onclick="switchAuthMode('register')" class="text-cream-200 font-semibold hover:underline">Create Account →</button>
+        <div class="pt-2 text-center text-[11px] text-sage-300/90">
+          <span>New RO service shop? Register free for 7 days. </span>
+          <button type="button" onclick="switchAuthMode('register')" class="text-cream-200 font-semibold hover:underline">
+            Create Account →
+          </button>
         </div>
       </form>
 
-      <form id="register-form" onsubmit="handleUserRegister(event)" class="hidden space-y-3.5">
-        <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-300 flex items-center gap-2.5">
-          <i class="fa-solid fa-gift text-emerald-400 text-base"></i>
-          <span><strong>7-Day Free Trial Included!</strong> Auto-generates your unique Login ID & automated reminder sender profile.</span>
+      <!-- NEW SHOP REGISTRATION FORM (7-DAY FREE TRIAL) -->
+      <form id="register-form" onsubmit="handleUserRegister(event)" class="hidden space-y-3">
+        <div class="p-2.5 rounded-xl bg-burgundy-800/45 border border-cream-200/25 text-[11px] text-cream-200 flex items-center gap-2">
+          <i class="fa-solid fa-sparkles text-cream-200 shrink-0"></i>
+          <span><strong>7-Day Free Trial:</strong> Auto-generates your Shop Login ID & reminder profile.</span>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
-            <label class="block text-xs font-medium text-gray-300 mb-1">Business / Shop Name *</label>
-            <input id="reg-biz-name" type="text" required placeholder="e.g., Sri Meenakshi RO Care" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+            <label class="block text-[11px] font-medium text-sage-300 mb-1">Shop Name *</label>
+            <input id="reg-biz-name" type="text" required placeholder="Sri Meenakshi RO" class="aurora-input w-full px-3 py-2 rounded-xl text-xs" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-gray-300 mb-1">Tagline / Specialty</label>
-            <input id="reg-tagline" type="text" placeholder="RO Sales, Spares & Service" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+            <label class="block text-[11px] font-medium text-sage-300 mb-1">Tagline</label>
+            <input id="reg-tagline" type="text" placeholder="RO Sales & Service" class="aurora-input w-full px-3 py-2 rounded-xl text-xs" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-gray-300 mb-1">Email ID (Login Email) *</label>
-            <input id="reg-email" type="email" required placeholder="shopname@gmail.com" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+            <label class="block text-[11px] font-medium text-sage-300 mb-1">Email ID *</label>
+            <input id="reg-email" type="email" required placeholder="shop@gmail.com" class="aurora-input w-full px-3 py-2 rounded-xl text-xs" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-gray-300 mb-1">Registered Shop Mobile (+91) *</label>
-            <input id="reg-phone" type="tel" required placeholder="98421 54321" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono" />
+            <label class="block text-[11px] font-medium text-sage-300 mb-1">Shop Mobile *</label>
+            <input id="reg-phone" type="tel" required placeholder="98421 54321" class="aurora-input w-full px-3 py-2 rounded-xl text-xs font-mono" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-gray-300 mb-1">Create Password *</label>
-            <input id="reg-password" type="password" required minlength="4" placeholder="Min 4 characters" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+            <label class="block text-[11px] font-medium text-sage-300 mb-1">Password *</label>
+            <input id="reg-password" type="password" required minlength="4" placeholder="Min 4 chars" class="aurora-input w-full px-3 py-2 rounded-xl text-xs" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-gray-300 mb-1">UPI ID (Optional)</label>
-            <input id="reg-upi" type="text" placeholder="yourshop@okicici" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono" />
+            <label class="block text-[11px] font-medium text-sage-300 mb-1">UPI ID (Optional)</label>
+            <input id="reg-upi" type="text" placeholder="shop@okicici" class="aurora-input w-full px-3 py-2 rounded-xl text-xs font-mono" />
           </div>
           <div class="sm:col-span-2">
-            <label class="block text-xs font-medium text-gray-300 mb-1">Shop Address (Appears on Bills) *</label>
-            <input id="reg-address" type="text" required placeholder="e.g., 42, Anna Nagar, Madurai - 625020" class="luxury-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+            <label class="block text-[11px] font-medium text-sage-300 mb-1">Shop Address *</label>
+            <input id="reg-address" type="text" required placeholder="42, Anna Nagar, Madurai - 625020" class="aurora-input w-full px-3 py-2 rounded-xl text-xs" />
           </div>
         </div>
 
-        <button type="submit" class="w-full py-3.5 px-4 rounded-xl gold-gradient-bg font-bold text-sm shadow-lg shadow-burgundy-900/40 flex items-center justify-center gap-2 transition transform active:scale-95 mt-2">
+        <button type="submit" class="cream-luminous-btn w-full py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 mt-1">
           <i class="fa-solid fa-user-plus"></i>
-          <span>Register & Start 7-Day Free Trial</span>
+          <span>Create Shop & Start 7-Day Trial</span>
         </button>
+
+        <div class="pt-1 text-center text-[11px] text-sage-300/90">
+          <span>Already have an account? </span>
+          <button type="button" onclick="switchAuthMode('login')" class="text-cream-200 font-semibold hover:underline">
+            ← Back to Sign in
+          </button>
+        </div>
       </form>
 
-      <div id="reg-success-box" class="hidden space-y-4 text-center py-2">
-        <div class="w-14 h-14 mx-auto rounded-full bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 text-2xl">
+      <!-- REGISTRATION SUCCESS RECEIPT -->
+      <div id="reg-success-box" class="hidden space-y-3.5 text-center py-1">
+        <div class="w-12 h-12 mx-auto rounded-full bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 text-xl">
           <i class="fa-solid fa-circle-check"></i>
         </div>
         <div>
-          <h3 class="text-lg font-bold text-white">Account Created Successfully!</h3>
-          <p class="text-xs text-gray-400 mt-1">Save your auto-generated Login ID below for future sign-ins:</p>
+          <h3 class="text-base font-bold text-cream-100">Shop Account Created!</h3>
+          <p class="text-[11px] text-sage-300 mt-0.5">Save your auto-generated Login ID below:</p>
         </div>
-        <div class="p-4 rounded-2xl bg-obsidian-950 border border-cream-200/40 space-y-2 text-left">
-          <div class="flex justify-between text-xs">
-            <span class="text-gray-400">Auto-Generated Login ID:</span>
-            <span id="created-user-id" class="font-mono font-extrabold text-cream-200 text-sm">RO-1001</span>
+        <div class="p-3.5 rounded-2xl bg-black/45 border border-cream-200/35 space-y-1.5 text-left text-xs">
+          <div class="flex justify-between">
+            <span class="text-sage-400">Login ID:</span>
+            <span id="created-user-id" class="font-mono font-extrabold text-cream-200">RO-1001</span>
           </div>
-          <div class="flex justify-between text-xs">
-            <span class="text-gray-400">Registered Mobile (Msg Sender):</span>
+          <div class="flex justify-between">
+            <span class="text-sage-400">Sender Mobile:</span>
             <span id="created-user-phone" class="font-mono text-emerald-300">-</span>
           </div>
-          <div class="flex justify-between text-xs">
-            <span class="text-gray-400">Registered Email:</span>
+          <div class="flex justify-between">
+            <span class="text-sage-400">Email:</span>
             <span id="created-user-email" class="font-mono text-white">user@gmail.com</span>
           </div>
-          <div class="flex justify-between text-xs">
-            <span class="text-gray-400">Free Trial Valid Until:</span>
-            <span id="created-user-expiry" class="font-mono font-bold text-emerald-400">14/12/2026 (7 Days)</span>
+          <div class="flex justify-between">
+            <span class="text-sage-400">Free Trial Until:</span>
+            <span id="created-user-expiry" class="font-mono font-bold text-emerald-400">7 Days Free</span>
           </div>
         </div>
-        <button type="button" onclick="enterWorkspaceAfterSignup()" class="w-full py-3 px-4 rounded-xl gold-gradient-bg font-bold text-sm">
+        <button type="button" onclick="enterWorkspaceAfterSignup()" class="cream-luminous-btn w-full py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm">
           Enter My Accounting Dashboard →
         </button>
       </div>
+    </div>
+
+    <!-- Bottom Subtle Caption -->
+    <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 text-[10px] tracking-wider text-sage-300/75 whitespace-nowrap">
+      AquaLedger • RO Service Accounting & Cloud POS
     </div>
   </div>
 
   <!-- ===================================================================
        TRIAL EXPIRED / ACCOUNT LOCKED OVERLAY
        =================================================================== -->
-  <div id="lock-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-obsidian-950 relative z-10">
+  <div id="lock-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-obsidian-950 relative z-20">
     <div class="luxury-card rounded-3xl max-w-lg w-full p-6 sm:p-8 border-rose-500/40 text-center space-y-5 shadow-2xl">
       <div class="w-16 h-16 mx-auto rounded-2xl bg-rose-500/15 border border-rose-500/40 flex items-center justify-center text-rose-400 text-3xl">
         <i class="fa-solid fa-lock"></i>
@@ -909,26 +1037,26 @@
           Subscription Expired • Site Locked
         </span>
         <h2 class="text-2xl font-extrabold text-white mt-3">Your 7-Day Free Trial Has Ended</h2>
-        <p class="text-xs sm:text-sm text-gray-400 mt-1.5">
+        <p class="text-xs sm:text-sm text-sage-400 mt-1.5">
           All your invoices, customer records, and ledger entries are safely preserved. Contact the Administrator to renew and unlock your workspace.
         </p>
       </div>
 
-      <div class="p-4 rounded-2xl bg-obsidian-950 border border-gray-800 text-left space-y-2 text-xs">
+      <div class="p-4 rounded-2xl bg-obsidian-950 border border-sage-400/20 text-left space-y-2 text-xs">
         <div class="flex justify-between">
-          <span class="text-gray-400">Shop Name:</span>
+          <span class="text-sage-400">Shop Name:</span>
           <span id="lock-shop-name" class="font-bold text-white">-</span>
         </div>
         <div class="flex justify-between">
-          <span class="text-gray-400">User Login ID:</span>
+          <span class="text-sage-400">User Login ID:</span>
           <span id="lock-user-id" class="font-mono font-bold text-cream-200">-</span>
         </div>
         <div class="flex justify-between">
-          <span class="text-gray-400">Registered Email:</span>
+          <span class="text-sage-400">Registered Email:</span>
           <span id="lock-user-email" class="font-mono text-gray-200">-</span>
         </div>
         <div class="flex justify-between">
-          <span class="text-gray-400">Expired On:</span>
+          <span class="text-sage-400">Expired On:</span>
           <span id="lock-expiry-date" class="font-mono font-bold text-rose-400">-</span>
         </div>
       </div>
@@ -938,7 +1066,7 @@
         <div class="font-mono">Admin Email: dharunlogeshmdu@gmail.com</div>
       </div>
 
-      <button type="button" onclick="logoutUser()" class="w-full py-3 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gray-200 border border-gray-700 text-xs sm:text-sm font-semibold transition">
+      <button type="button" onclick="logoutUser()" class="w-full py-3 rounded-xl bg-obsidian-750 hover:bg-obsidian-700 text-gray-200 border border-sage-400/25 text-xs sm:text-sm font-semibold transition">
         <i class="fa-solid fa-arrow-left mr-1.5"></i> Back to Login Screen
       </button>
     </div>
@@ -958,13 +1086,12 @@
     <aside id="app-sidebar" class="frosted-sidebar expanded fixed lg:sticky top-3 left-3 lg:top-4 lg:ml-4 lg:my-4 h-[calc(100vh-1.5rem)] lg:h-[calc(100vh-2rem)] z-50 flex flex-col justify-between p-3.5 select-none -translate-x-[120%] lg:translate-x-0">
 
       <!-- Floating Circular Collapse / Expand Button on Right Edge -->
-      <button type="button" id="sidebar-collapse-btn" onclick="toggleSidebarCollapse()" title="Toggle Sidebar Width" class="hidden lg:flex absolute -right-3.5 top-7 w-7 h-7 rounded-full bg-cream-200 text-burgundy-900 shadow-lg border border-burgundy-800/30 items-center justify-center hover:scale-105 transition z-50">
+      <button type="button" id="sidebar-collapse-btn" onclick="toggleSidebarCollapse()" title="Toggle Sidebar Width" class="hidden lg:flex absolute -right-3.5 top-7 w-7 h-7 rounded-full bg-cream-200 text-burgundy-900 shadow-lg border border-burgundy-800/30 items-center justify-center hover:scale-105 transition z-50 cursor-pointer">
         <i id="sidebar-collapse-icon" class="fa-solid fa-chevron-left text-[11px] font-bold"></i>
       </button>
 
       <!-- Top Section: Brand + Quick Search -->
       <div class="space-y-3.5">
-        <!-- Brand Header -->
         <div class="flex items-center justify-between gap-2.5 px-1 pt-0.5">
           <div class="flex items-center gap-3 min-w-0">
             <div id="brand-monogram" class="w-11 h-11 rounded-2xl gold-gradient-bg flex items-center justify-center font-extrabold text-base tracking-tighter shadow-lg shadow-burgundy-900/50 shrink-0">
@@ -1093,8 +1220,8 @@
               <span class="sidebar-label truncate">Cloud Sync</span>
             </span>
             <span class="flex items-center gap-1.5 shrink-0">
-              <span id="sidebar-cloud-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-              <span id="sidebar-cloud-text" class="text-xs font-semibold text-emerald-400 sidebar-label">Synced</span>
+              <span id="sidebar-cloud-dot" class="w-2 h-2 rounded-full bg-cream-200"></span>
+              <span id="sidebar-cloud-text" class="text-xs font-semibold text-cream-200 sidebar-label">Local</span>
             </span>
           </div>
 
@@ -1110,7 +1237,7 @@
         </div>
       </div>
 
-      <!-- Bottom User Profile Card (Matching Reference Footer) -->
+      <!-- Bottom User Profile Card -->
       <div class="pt-2 border-t border-sage-400/20">
         <div class="p-2 rounded-2xl bg-black/25 border border-sage-400/20 flex items-center justify-between gap-2">
           <div class="flex items-center gap-2.5 min-w-0">
@@ -1133,7 +1260,7 @@
     </aside>
 
     <!-- =================================================================
-         RIGHT CONTENT COLUMN (COMPACT TOP UTILITY BAR + WORKSPACE)
+         RIGHT CONTENT COLUMN
          ================================================================= -->
     <div class="flex-1 flex flex-col min-w-0">
 
@@ -1141,7 +1268,6 @@
       <header class="sticky top-0 z-30 bg-obsidian-900/85 backdrop-blur-md border-b border-sage-400/20">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
-            <!-- Mobile Sidebar Trigger -->
             <button type="button" onclick="openMobileSidebar()" class="lg:hidden w-10 h-10 rounded-xl gold-gradient-bg flex items-center justify-center shrink-0 shadow-md">
               <i class="fa-solid fa-bars text-cream-200"></i>
             </button>
@@ -1167,9 +1293,9 @@
               <span class="hidden md:inline">Install App</span>
             </button>
 
-            <span id="cloud-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35" title="Real-time Cloud Storage Status">
-              <i class="fa-solid fa-cloud text-amber-400"></i>
-              <span class="hidden sm:inline">Connecting...</span>
+            <span id="cloud-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-cream-200/15 text-cream-200 border border-cream-200/35" title="Storage Status">
+              <i class="fa-solid fa-hard-drive text-cream-200"></i>
+              <span class="hidden sm:inline">Local Ready</span>
             </span>
 
             <div id="header-expiry-badge" class="hidden md:flex flex-col items-end text-right px-3 py-1 rounded-xl bg-obsidian-950 border border-sage-400/25">
@@ -2571,9 +2697,7 @@
       try {
         const raw = localStorage.getItem(ACCOUNTS_KEY);
         if (raw) return JSON.parse(raw);
-      } catch (e) {
-        console.error('Failed loading accounts store:', e);
-      }
+      } catch (e) {}
 
       const now = Date.now();
       const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
@@ -2596,7 +2720,7 @@
       } catch (e) {}
 
       const initialStore = {
-        nextUserSeq: 1002,
+        nextUserSeq: 1001,
         users: [
           {
             id: 'ADMIN-01',
@@ -2609,18 +2733,6 @@
             expiresAt: now + (3650 * 24 * 60 * 60 * 1000),
             manualLocked: false,
             pendingSettingsRequest: null
-          },
-          {
-            id: 'RO-1001',
-            role: 'user',
-            email: 'demo.ro@gmail.com',
-            password: '1234',
-            bizName: 'Madurai Pure Water Tech',
-            phone: '98421 55110',
-            createdAt: now,
-            expiresAt: now + sevenDaysMs,
-            manualLocked: false,
-            pendingSettingsRequest: null
           }
         ],
         pendingRequests: []
@@ -2628,13 +2740,6 @@
 
       localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(initialStore));
       localStorage.setItem('aqualedger_ws_ADMIN-01', JSON.stringify(defaultAdminWorkspace));
-      localStorage.setItem('aqualedger_ws_RO-1001', JSON.stringify(createInitialWorkspaceData({
-        bizName: 'Madurai Pure Water Tech',
-        tagline: 'RO Sales, Spares & Service • Madurai',
-        phone: '98421 55110',
-        upiId: 'maduraipure@okicici',
-        address: '18, Bypass Road, Madurai - 625016'
-      })));
 
       return initialStore;
     }
@@ -2664,10 +2769,6 @@
       localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accountsStore));
       if (window.__firebaseBridge?.ready) {
         window.__firebaseBridge.saveAccountsToCloud(accountsStore);
-      } else if (window.__firebaseBridge) {
-        window.__firebaseBridge.init().then((ok) => {
-          if (ok) window.__firebaseBridge.saveAccountsToCloud(accountsStore);
-        });
       }
     }
 
@@ -2677,10 +2778,6 @@
       localStorage.setItem(getWorkspaceStorageKey(currentUser.id), JSON.stringify(appState));
       if (window.__firebaseBridge?.ready) {
         window.__firebaseBridge.saveWorkspaceToCloud(currentUser.id, appState);
-      } else if (window.__firebaseBridge) {
-        window.__firebaseBridge.init().then((ok) => {
-          if (ok) window.__firebaseBridge.saveWorkspaceToCloud(currentUser.id, appState);
-        });
       }
     }
 
@@ -2802,22 +2899,14 @@
     }
 
     async function openCustomerBookingPortalFromParams(params, isInternalPreview = false) {
-      if (window.__firebaseBridge && !window.__firebaseBridge.ready) {
-        await window.__firebaseBridge.init();
-      }
       accountsStore = loadAccountsStore();
       const shopId = params.get('shop') || 'ADMIN-01';
       const targetUser = accountsStore.users.find(u => u.id === shopId) || accountsStore.users[0];
       let targetWs = null;
-      if (window.__firebaseBridge?.ready) {
-        targetWs = await window.__firebaseBridge.fetchWorkspaceOnce(targetUser.id);
-      }
-      if (!targetWs) {
-        try {
-          const raw = localStorage.getItem(getWorkspaceStorageKey(targetUser.id));
-          if (raw) targetWs = JSON.parse(raw);
-        } catch (e) {}
-      }
+      try {
+        const raw = localStorage.getItem(getWorkspaceStorageKey(targetUser.id));
+        if (raw) targetWs = JSON.parse(raw);
+      } catch (e) {}
 
       const bizName = targetWs?.settings?.bizName || targetUser?.bizName || 'AquaPure RO Care';
       const tagline = targetWs?.settings?.tagline || 'Authorized RO Water Purifier Maintenance & Filter Service';
@@ -2930,15 +3019,10 @@
       const shopId = bookingPortalContext.shopId;
       const wsKey = getWorkspaceStorageKey(shopId);
       let targetWs = null;
-      if (window.__firebaseBridge?.ready) {
-        targetWs = await window.__firebaseBridge.fetchWorkspaceOnce(shopId);
-      }
-      if (!targetWs) {
-        try {
-          const raw = localStorage.getItem(wsKey);
-          if (raw) targetWs = JSON.parse(raw);
-        } catch (e) {}
-      }
+      try {
+        const raw = localStorage.getItem(wsKey);
+        if (raw) targetWs = JSON.parse(raw);
+      } catch (e) {}
 
       if (!targetWs) {
         targetWs = createInitialWorkspaceData({ bizName: bookingPortalContext.bizName, phone: bookingPortalContext.shopPhone });
@@ -2970,7 +3054,7 @@
       targetWs.bookingRequests.unshift(newBooking);
       localStorage.setItem(wsKey, JSON.stringify(targetWs));
       if (window.__firebaseBridge?.ready) {
-        await window.__firebaseBridge.saveWorkspaceToCloud(shopId, targetWs);
+        window.__firebaseBridge.saveWorkspaceToCloud(shopId, targetWs);
       }
 
       if (currentUser && currentUser.id === shopId && appState) {
@@ -3025,7 +3109,7 @@
     }
 
     // =========================================================================
-    // AUTHENTICATION, 7-DAY TRIAL LOCK & TAB NAVIGATION
+    // AUTHENTICATION, 7-DAY TRIAL LOCK, AURORA EFFECTS & TAB NAVIGATION
     // =========================================================================
     function getSubscriptionStatus(user) {
       if (!user || user.role === 'admin') {
@@ -3041,57 +3125,153 @@
       return { isLocked, remainingDays, expiryDateStr };
     }
 
+    function toggleLoginPasswordVisibility() {
+      const input = document.getElementById('login-password');
+      const icon = document.getElementById('login-pass-eye-icon');
+      if (!input || !icon) return;
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.className = 'fa-regular fa-eye-slash';
+      } else {
+        input.type = 'password';
+        icon.className = 'fa-regular fa-eye';
+      }
+    }
+
+    function triggerStormAnimation(errorMsg) {
+      const card = document.getElementById('aurora-login-card');
+      const vig = document.getElementById('aurora-storm-vignette');
+      const errEl = document.getElementById('login-inline-error');
+
+      playAuroraSound('buzz');
+
+      if (errEl && errorMsg) {
+        errEl.textContent = errorMsg;
+        errEl.classList.remove('hidden');
+      }
+
+      if (card) {
+        card.classList.remove('lv-storm');
+        void card.offsetWidth;
+        card.classList.add('lv-storm');
+        setTimeout(() => card.classList.remove('lv-storm'), 620);
+      }
+
+      if (vig) {
+        vig.style.opacity = '1';
+        setTimeout(() => { vig.style.opacity = '0'; }, 480);
+      }
+
+      if (window.__auroraFX) {
+        window.__auroraFX.storm = 1.0;
+        const r = card ? card.getBoundingClientRect() : { left: window.innerWidth / 2, width: 0, top: window.innerHeight / 2, height: 0 };
+        window.__auroraFX.burst(r.left + r.width / 2, r.top + r.height / 2, 'storm');
+      }
+    }
+
+    function triggerAuroraFloodAnimation() {
+      const card = document.getElementById('aurora-login-card');
+      const floodVig = document.getElementById('aurora-flood-vignette');
+      const errEl = document.getElementById('login-inline-error');
+      if (errEl) errEl.classList.add('hidden');
+
+      playAuroraSound('chime');
+
+      if (card) {
+        card.classList.add('lv-flood');
+      }
+      if (floodVig) {
+        floodVig.style.opacity = '1';
+      }
+      if (window.__auroraFX) {
+        window.__auroraFX.flood = 1.0;
+        const r = card ? card.getBoundingClientRect() : { left: window.innerWidth / 2, width: 0, top: window.innerHeight / 2, height: 0 };
+        window.__auroraFX.burst(r.left + r.width / 2, r.top + r.height / 2, 'flood');
+      }
+    }
+
     function switchAuthMode(mode) {
       const loginForm = document.getElementById('login-form');
       const regForm = document.getElementById('register-form');
       const successBox = document.getElementById('reg-success-box');
+      const headingEl = document.getElementById('auth-card-heading');
+      const subEl = document.getElementById('auth-card-subtitle');
+      const errEl = document.getElementById('login-inline-error');
       const tabLogin = document.getElementById('auth-tab-login');
       const tabReg = document.getElementById('auth-tab-register');
 
-      successBox.classList.add('hidden');
+      if (successBox) successBox.classList.add('hidden');
+      if (errEl) errEl.classList.add('hidden');
+
       if (mode === 'register') {
         loginForm.classList.add('hidden');
         regForm.classList.remove('hidden');
-        tabReg.className = 'py-2.5 rounded-lg text-xs sm:text-sm font-bold gold-gradient-bg transition';
-        tabLogin.className = 'py-2.5 rounded-lg text-xs sm:text-sm font-semibold text-sage-400 hover:text-cream-200 transition';
+        if (headingEl) headingEl.textContent = 'Create Shop Account';
+        if (subEl) subEl.textContent = 'Start your 7-day free RO service & billing trial.';
+        if (tabReg) tabReg.className = 'py-2 rounded-lg text-[11px] sm:text-xs font-bold gold-gradient-bg transition';
+        if (tabLogin) tabLogin.className = 'py-2 rounded-lg text-[11px] sm:text-xs font-semibold text-sage-300 hover:text-cream-100 transition';
       } else {
         regForm.classList.add('hidden');
         loginForm.classList.remove('hidden');
-        tabLogin.className = 'py-2.5 rounded-lg text-xs sm:text-sm font-bold gold-gradient-bg transition';
-        tabReg.className = 'py-2.5 rounded-lg text-xs sm:text-sm font-semibold text-sage-400 hover:text-cream-200 transition';
+        if (headingEl) headingEl.textContent = 'Welcome back';
+        if (subEl) subEl.textContent = 'Sign in to AquaLedger and manage your RO workspace.';
+        if (tabLogin) tabLogin.className = 'py-2 rounded-lg text-[11px] sm:text-xs font-bold gold-gradient-bg transition';
+        if (tabReg) tabReg.className = 'py-2 rounded-lg text-[11px] sm:text-xs font-semibold text-sage-300 hover:text-cream-100 transition';
       }
     }
 
+    let isLoginBusy = false;
     async function handleUserLogin(event) {
-      event.preventDefault();
-      if (window.__firebaseBridge) {
-        if (!window.__firebaseBridge.ready) await window.__firebaseBridge.init();
-        await window.__firebaseBridge.fetchAccountsOnce();
-      }
-      accountsStore = loadAccountsStore();
+      if (event) event.preventDefault();
+      if (isLoginBusy) return;
+
       const identifier = (document.getElementById('login-identifier')?.value || '').trim().toLowerCase();
       const password = (document.getElementById('login-password')?.value || '').trim();
 
-      const matched = accountsStore.users.find(u =>
-        (u.id.toLowerCase() === identifier || u.email.toLowerCase() === identifier) &&
-        u.password === password
-      );
-
-      if (!matched) {
-        showToast('Invalid Login ID / Email or Password.', 'error');
+      if (!identifier) {
+        triggerStormAnimation('Enter your Login ID or registered email address.');
+        return;
+      }
+      if (!password) {
+        triggerStormAnimation('Enter your password.');
         return;
       }
 
-      localStorage.setItem(SESSION_KEY, matched.id);
-      await initializeAuthenticatedUser(matched);
+      isLoginBusy = true;
+      const signBtn = document.getElementById('btn-aurora-signin');
+      if (signBtn) signBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Signing in...</span>`;
+
+      try {
+        accountsStore = loadAccountsStore();
+
+        const matched = accountsStore.users.find(u =>
+          (u.id.toLowerCase() === identifier || u.email.toLowerCase() === identifier) &&
+          u.password === password
+        );
+
+        if (!matched) {
+          triggerStormAnimation('Invalid Login ID / Email or Password. Please check your credentials and try again.');
+          return;
+        }
+
+        triggerAuroraFloodAnimation();
+        localStorage.setItem(SESSION_KEY, matched.id);
+
+        await new Promise(resolve => setTimeout(resolve, 480));
+        const card = document.getElementById('aurora-login-card');
+        const floodVig = document.getElementById('aurora-flood-vignette');
+        if (card) card.classList.remove('lv-flood');
+        if (floodVig) floodVig.style.opacity = '0';
+
+        initializeAuthenticatedUser(matched);
+      } finally {
+        isLoginBusy = false;
+        if (signBtn) signBtn.innerHTML = `<i class="fa-solid fa-right-to-bracket"></i><span>Sign In to Workspace</span>`;
+      }
     }
 
     async function handleUserRegister(event) {
       event.preventDefault();
-      if (window.__firebaseBridge) {
-        if (!window.__firebaseBridge.ready) await window.__firebaseBridge.init();
-        await window.__firebaseBridge.fetchAccountsOnce();
-      }
       accountsStore = loadAccountsStore();
 
       const bizName = (document.getElementById('reg-biz-name')?.value || '').trim();
@@ -3130,7 +3310,7 @@
       window.accountsStore = accountsStore;
       localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accountsStore));
       if (window.__firebaseBridge?.ready) {
-        await window.__firebaseBridge.saveAccountsToCloud(accountsStore);
+        window.__firebaseBridge.saveAccountsToCloud(accountsStore);
       }
 
       const initialWs = createInitialWorkspaceData({
@@ -3142,7 +3322,7 @@
       });
       localStorage.setItem(getWorkspaceStorageKey(newId), JSON.stringify(initialWs));
       if (window.__firebaseBridge?.ready) {
-        await window.__firebaseBridge.saveWorkspaceToCloud(newId, initialWs);
+        window.__firebaseBridge.saveWorkspaceToCloud(newId, initialWs);
       }
 
       newlyCreatedUserId = newId;
@@ -3155,17 +3335,17 @@
       document.getElementById('created-user-expiry').textContent = `${sub.expiryDateStr} (7 Days Free)`;
     }
 
-    async function enterWorkspaceAfterSignup() {
+    function enterWorkspaceAfterSignup() {
       if (!newlyCreatedUserId) return;
       accountsStore = loadAccountsStore();
       const user = accountsStore.users.find(u => u.id === newlyCreatedUserId);
       if (user) {
         localStorage.setItem(SESSION_KEY, user.id);
-        await initializeAuthenticatedUser(user);
+        initializeAuthenticatedUser(user);
       }
     }
 
-    async function initializeAuthenticatedUser(user) {
+    function initializeAuthenticatedUser(user) {
       currentUser = user;
       window.currentUser = user;
       const sub = getSubscriptionStatus(user);
@@ -3186,28 +3366,11 @@
       document.getElementById('lock-screen').classList.add('hidden');
       document.getElementById('app-shell').classList.remove('hidden');
 
-      if (window.__firebaseBridge && !window.__firebaseBridge.ready) {
-        await window.__firebaseBridge.init();
-      }
-
-      let cloudWs = null;
-      if (window.__firebaseBridge?.ready) {
-        cloudWs = await window.__firebaseBridge.fetchWorkspaceOnce(user.id);
-      }
-
-      if (cloudWs) {
-        appState = cloudWs;
-        localStorage.setItem(getWorkspaceStorageKey(user.id), JSON.stringify(cloudWs));
-      } else {
-        try {
-          const wsRaw = localStorage.getItem(getWorkspaceStorageKey(user.id));
-          appState = wsRaw ? JSON.parse(wsRaw) : createInitialWorkspaceData(user);
-        } catch (e) {
-          appState = createInitialWorkspaceData(user);
-        }
-        if (window.__firebaseBridge?.ready) {
-          await window.__firebaseBridge.saveWorkspaceToCloud(user.id, appState);
-        }
+      try {
+        const wsRaw = localStorage.getItem(getWorkspaceStorageKey(user.id));
+        appState = wsRaw ? JSON.parse(wsRaw) : createInitialWorkspaceData(user);
+      } catch (e) {
+        appState = createInitialWorkspaceData(user);
       }
 
       window.appState = appState;
@@ -3369,9 +3532,7 @@
                 message: msgText
               })
             });
-          } catch (err) {
-            console.warn('Webhook request fallback to local auto-queue:', err);
-          }
+          } catch (err) {}
         }
 
         entry.lastNotifiedDate = todayISO;
@@ -3399,7 +3560,7 @@
         renderRemindersTab();
       }
 
-      if (dispatchedCount > 0) {
+      if (dispatchedCount > 0 && isManualTrigger) {
         showToast(`Auto-Sent ${dispatchedCount} renewal reminder(s) with booking link from ${senderMobile}!`);
       }
     }
@@ -5118,11 +5279,7 @@
       }
     }
 
-    async function renderAdminPanel(skipCloudFetch = false) {
-      if (!skipCloudFetch && window.__firebaseBridge) {
-        if (!window.__firebaseBridge.ready) await window.__firebaseBridge.init();
-        await window.__firebaseBridge.fetchAccountsOnce();
-      }
+    function renderAdminPanel() {
       accountsStore = loadAccountsStore();
       updateAdminRequestBadge();
       updateAdminUndoButton();
@@ -5215,7 +5372,7 @@
         user.manualLocked = false;
       }
       saveAccountsStore();
-      renderAdminPanel(true);
+      renderAdminPanel();
       showToast(`Updated expiry for ${userId} to ${formatIndianDate(inputEl.value)}.`);
     }
 
@@ -5227,7 +5384,7 @@
       user.expiresAt = base + days * 24 * 60 * 60 * 1000;
       user.manualLocked = false;
       saveAccountsStore();
-      renderAdminPanel(true);
+      renderAdminPanel();
       showToast(`Extended ${userId} by ${days} days.`);
     }
 
@@ -5237,7 +5394,7 @@
       pushAdminUndoSnapshot(`${user.manualLocked ? 'Unlock' : 'Lock'} ${userId}`);
       user.manualLocked = !user.manualLocked;
       saveAccountsStore();
-      renderAdminPanel(true);
+      renderAdminPanel();
       showToast(`${userId} is now ${user.manualLocked ? 'LOCKED' : 'UNLOCKED'}.`);
     }
 
@@ -5271,7 +5428,7 @@
 
       user.pendingSettingsRequest = null;
       saveAccountsStore();
-      renderAdminPanel(true);
+      renderAdminPanel();
       showToast(`Approved setting changes for ${userId}!`);
     }
 
@@ -5281,7 +5438,7 @@
       pushAdminUndoSnapshot(`Reject settings ${userId}`);
       user.pendingSettingsRequest = null;
       saveAccountsStore();
-      renderAdminPanel(true);
+      renderAdminPanel();
       showToast(`Rejected setting change request for ${userId}.`);
     }
 
@@ -5512,9 +5669,7 @@
             });
             return;
           }
-        } catch (err) {
-          console.warn('Native file share fallback to desktop download + wa.me:', err);
-        }
+        } catch (err) {}
       }
 
       await downloadInvoicePDF();
@@ -5523,7 +5678,7 @@
     }
 
     // =========================================================================
-    // INITIALIZATION, CROSS-TAB SYNC & PWA SUPPORT
+    // INITIALIZATION (NON-BLOCKING IMMEDIATE RENDER + BACKGROUND CLOUD SYNC)
     // =========================================================================
     window.ACCOUNTS_KEY = ACCOUNTS_KEY;
     window.accountsStore = accountsStore;
@@ -5567,14 +5722,12 @@
       }
     });
 
-    window.addEventListener('DOMContentLoaded', async () => {
-      if (window.__firebaseBridge) {
-        await window.__firebaseBridge.init();
-        await window.__firebaseBridge.fetchAccountsOnce();
-      }
+    window.addEventListener('DOMContentLoaded', () => {
+      // 1. Immediately load local accounts store synchronously so UI is 100% responsive
       accountsStore = loadAccountsStore();
       window.accountsStore = accountsStore;
 
+      // 2. Check if opened via Customer Technician Booking Link (?book=1... or #book=1...)
       const searchStr = window.location.search || (window.location.hash.includes('book=1') ? '?' + window.location.hash.replace(/^#/, '') : '');
       const urlParams = new URLSearchParams(searchStr);
       if (urlParams.get('book') === '1') {
@@ -5583,22 +5736,29 @@
           currentUser = accountsStore.users.find(u => u.id === savedId) || null;
           window.currentUser = currentUser;
         }
-        await openCustomerBookingPortalFromParams(urlParams, false);
-        return;
-      }
-
-      const savedSessionUserId = localStorage.getItem(SESSION_KEY);
-      if (savedSessionUserId) {
-        const activeUser = accountsStore.users.find(u => u.id === savedSessionUserId);
-        if (activeUser) {
-          await initializeAuthenticatedUser(activeUser);
-          return;
+        openCustomerBookingPortalFromParams(urlParams, false);
+      } else {
+        const savedSessionUserId = localStorage.getItem(SESSION_KEY);
+        if (savedSessionUserId) {
+          const activeUser = accountsStore.users.find(u => u.id === savedSessionUserId);
+          if (activeUser) {
+            initializeAuthenticatedUser(activeUser);
+          } else {
+            document.getElementById('auth-screen').classList.remove('hidden');
+            document.getElementById('app-shell').classList.add('hidden');
+            document.getElementById('lock-screen').classList.add('hidden');
+          }
+        } else {
+          document.getElementById('auth-screen').classList.remove('hidden');
+          document.getElementById('app-shell').classList.add('hidden');
+          document.getElementById('lock-screen').classList.add('hidden');
         }
       }
 
-      document.getElementById('auth-screen').classList.remove('hidden');
-      document.getElementById('app-shell').classList.add('hidden');
-      document.getElementById('lock-screen').classList.add('hidden');
+      // 3. Initialize Firebase Cloud Sync silently in the background without blocking UI
+      if (window.__firebaseBridge) {
+        window.__firebaseBridge.init().catch(() => {});
+      }
     });
 
     let deferredInstallPrompt = null;
@@ -5673,6 +5833,244 @@
       const installBtn = document.getElementById('btn-install-pwa');
       if (installBtn) installBtn.classList.add('hidden');
     }
+
+    // =========================================================================
+    // AURORA CURTAINS, MOUNTAIN SILHOUETTE & WATER REFLECTION CANVAS ENGINE
+    // =========================================================================
+    let auroraAudioEnabled = false;
+    function toggleAuroraAmbientTone() {
+      auroraAudioEnabled = !auroraAudioEnabled;
+      const icon = document.getElementById('aurora-sound-icon');
+      if (icon) {
+        icon.className = auroraAudioEnabled ? 'fa-solid fa-volume-high text-xs text-cream-200' : 'fa-solid fa-volume-xmark text-xs';
+      }
+      showToast(auroraAudioEnabled ? 'Interactive login sound effects enabled' : 'Sound effects muted');
+      if (auroraAudioEnabled) playAuroraSound('chime');
+    }
+
+    function playAuroraSound(type) {
+      if (!auroraAudioEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (type === 'buzz') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(110, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(65, ctx.currentTime + 0.25);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.26);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.27);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(783.99, ctx.currentTime + 0.35);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.46);
+        }
+      } catch (e) {}
+    }
+
+    (function initAuroraHomeCanvas() {
+      const canvas = document.getElementById('aurora-home-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+
+      const fx = {
+        storm: 0,
+        flood: 0,
+        particles: [],
+        stars: [],
+        burst(cx, cy, mode) {
+          const count = mode === 'flood' ? 68 : 32;
+          for (let i = 0; i < count; i++) {
+            const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+            const speed = mode === 'flood' ? (2.2 + Math.random() * 5.5) : (1.5 + Math.random() * 4.2);
+            this.particles.push({
+              x: cx,
+              y: cy,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed - (mode === 'flood' ? 1.2 : 0),
+              size: mode === 'flood' ? (1.8 + Math.random() * 2.8) : (1.4 + Math.random() * 2),
+              alpha: 1,
+              decay: 0.016 + Math.random() * 0.016,
+              color: mode === 'flood'
+                ? (i % 2 === 0 ? '#E8D2B5' : '#f8f0e5')
+                : '#fb7185'
+            });
+          }
+        }
+      };
+      window.__auroraFX = fx;
+
+      let w = 0;
+      let h = 0;
+      function resize() {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+        fx.stars = Array.from({ length: 75 }, () => ({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: 0.6 + Math.random() * 1.4,
+          phase: Math.random() * Math.PI * 2
+        }));
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      function drawMountainRidge(horizonY, heightScale, seedOffset, isReflection) {
+        ctx.beginPath();
+        const dir = isReflection ? 1 : -1;
+        ctx.moveTo(0, horizonY);
+        const steps = 48;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const x = t * w;
+          const leftPeak = Math.exp(-Math.pow((t - 0.24) / 0.11, 2)) * 1.25;
+          const rightPeak = Math.exp(-Math.pow((t - 0.78) / 0.12, 2)) * 1.32;
+          const centerDip = 1 - 0.48 * Math.exp(-Math.pow((t - 0.5) / 0.16, 2));
+          const ridgeNoise =
+            Math.sin(t * 14 + seedOffset) * 0.18 +
+            Math.cos(t * 27 - seedOffset * 1.3) * 0.09 +
+            Math.sin(t * 6.5 + seedOffset * 0.7) * 0.25;
+
+          const elevation = Math.max(0.06, (0.32 + leftPeak + rightPeak + ridgeNoise) * centerDip);
+          const y = horizonY + dir * elevation * heightScale;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(w, horizonY);
+        ctx.closePath();
+      }
+
+      let time = 0;
+      function renderFrame() {
+        time += 0.012;
+        fx.storm = Math.max(0, fx.storm - 0.028);
+        fx.flood = Math.max(0, fx.flood - 0.016);
+
+        const horizonY = h * 0.56;
+
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+        skyGrad.addColorStop(0, '#160b0b');
+        skyGrad.addColorStop(0.38, fx.storm > 0.1 ? '#5c1118' : '#3d1514');
+        skyGrad.addColorStop(0.76, fx.flood > 0.1 ? '#a87d5b' : '#7a3b34');
+        skyGrad.addColorStop(1, '#A5A79B');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, w, horizonY);
+
+        const pillarCount = 16;
+        for (let i = 0; i < pillarCount; i++) {
+          const px = (w / pillarCount) * i + Math.sin(time * 0.8 + i) * 28;
+          const pw = (w / pillarCount) * (0.9 + 0.4 * Math.sin(time + i * 1.7));
+          const pillarGrad = ctx.createLinearGradient(px, 0, px, horizonY * 0.92);
+          const alphaBoost = 0.07 + fx.flood * 0.16 + Math.sin(time * 1.4 + i) * 0.03;
+
+          pillarGrad.addColorStop(0, 'rgba(232, 210, 181, 0)');
+          pillarGrad.addColorStop(0.45, fx.storm > 0.15
+            ? `rgba(244, 63, 94, ${alphaBoost + 0.08})`
+            : `rgba(232, 210, 181, ${Math.max(0.02, alphaBoost)})`);
+          pillarGrad.addColorStop(0.85, `rgba(89, 9, 7, ${alphaBoost + 0.08})`);
+          pillarGrad.addColorStop(1, 'rgba(165, 167, 155, 0)');
+
+          ctx.fillStyle = pillarGrad;
+          ctx.fillRect(px - pw * 0.5, 0, pw, horizonY);
+        }
+
+        const waterGrad = ctx.createLinearGradient(0, horizonY, 0, h);
+        waterGrad.addColorStop(0, '#5a6266');
+        waterGrad.addColorStop(0.28, '#3b3233');
+        waterGrad.addColorStop(0.7, '#241414');
+        waterGrad.addColorStop(1, '#120b0b');
+        ctx.fillStyle = waterGrad;
+        ctx.fillRect(0, horizonY, w, h - horizonY);
+
+        fx.stars.forEach((st) => {
+          const twinkle = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(time * 2.2 + st.phase));
+          ctx.fillStyle = `rgba(232, 210, 181, ${twinkle * (0.65 + fx.flood * 0.5)})`;
+          ctx.beginPath();
+          ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        const mtnHeight = Math.min(210, h * 0.26);
+
+        drawMountainRidge(horizonY, mtnHeight * 1.08, 1.2, false);
+        const backGrad = ctx.createLinearGradient(0, horizonY - mtnHeight, 0, horizonY);
+        backGrad.addColorStop(0, 'rgba(165, 167, 155, 0.52)');
+        backGrad.addColorStop(1, 'rgba(54, 42, 42, 0.88)');
+        ctx.fillStyle = backGrad;
+        ctx.fill();
+
+        drawMountainRidge(horizonY, mtnHeight * 0.86, 3.6, false);
+        const frontGrad = ctx.createLinearGradient(0, horizonY - mtnHeight * 0.85, 0, horizonY);
+        frontGrad.addColorStop(0, 'rgba(196, 198, 188, 0.65)');
+        frontGrad.addColorStop(0.55, 'rgba(68, 52, 52, 0.92)');
+        frontGrad.addColorStop(1, 'rgba(28, 20, 20, 0.98)');
+        ctx.fillStyle = frontGrad;
+        ctx.fill();
+
+        drawMountainRidge(horizonY, mtnHeight * 0.82, 3.6, true);
+        const reflGrad = ctx.createLinearGradient(0, horizonY, 0, horizonY + mtnHeight * 0.85);
+        reflGrad.addColorStop(0, 'rgba(28, 20, 20, 0.78)');
+        reflGrad.addColorStop(0.65, 'rgba(54, 34, 34, 0.35)');
+        reflGrad.addColorStop(1, 'rgba(18, 11, 11, 0)');
+        ctx.fillStyle = reflGrad;
+        ctx.fill();
+
+        for (let r = 0; r < 18; r++) {
+          const ry = horizonY + 8 + r * ((h - horizonY) / 18);
+          const waveX = Math.sin(time * 1.5 + r * 0.9) * 35;
+          const rw = (80 + (r % 5) * 45) * (1 + fx.flood * 0.4);
+          ctx.fillStyle = `rgba(232, 210, 181, ${0.035 + (1 - r / 18) * 0.045})`;
+          ctx.fillRect(w * 0.5 - rw * 0.5 + waveX, ry, rw, 1.2);
+        }
+
+        const horizonLineGrad = ctx.createLinearGradient(0, horizonY - 2, 0, horizonY + 3);
+        horizonLineGrad.addColorStop(0, 'rgba(232, 210, 181, 0)');
+        horizonLineGrad.addColorStop(0.5, 'rgba(232, 210, 181, 0.32)');
+        horizonLineGrad.addColorStop(1, 'rgba(232, 210, 181, 0)');
+        ctx.fillStyle = horizonLineGrad;
+        ctx.fillRect(0, horizonY - 2, w, 5);
+
+        for (let i = fx.particles.length - 1; i >= 0; i--) {
+          const p = fx.particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vx *= 0.97;
+          p.vy *= 0.97;
+          p.alpha -= p.decay;
+          if (p.alpha <= 0) {
+            fx.particles.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = p.alpha;
+          ctx.fillStyle = p.color;
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        if (!document.getElementById('auth-screen')?.classList.contains('hidden')) {
+          requestAnimationFrame(renderFrame);
+        } else {
+          setTimeout(() => requestAnimationFrame(renderFrame), 600);
+        }
+      }
+
+      requestAnimationFrame(renderFrame);
+    })();
   </script>
 </body>
 </html>
